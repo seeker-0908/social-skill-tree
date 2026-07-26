@@ -1,0 +1,81 @@
+@import 'tailwindcss';
+
+/*
+ * Design tokens for the "illuminated ledger" palette used across every game
+ * component (CharacterSheet, QuestLog, BossBattle, RewardShop). Declaring
+ * them here via @theme does two things at once: it defines the CSS custom
+ * properties (usable anywhere as `var(--color-gold)`, including inside
+ * Framer Motion's inline `style` props) AND generates real Tailwind
+ * utilities (`bg-ink-950`, `text-parchment`, `border-rule`, `bg-gold`, …)
+ * for any new code in this directory.
+ */
+@theme {
+  --color-ink-950: #0b0f19;
+  --color-ink-900: #131a2a;
+  --color-ink-800: #1b2438;
+  --color-rule: #26314a;
+  --color-parchment: #e8ecf4;
+  --color-parchment-muted: #8b96ae;
+  --color-gold: #d4a343;
+  --color-gold-soft: #f0cf7a;
+}
+
+:root {
+  color-scheme: dark;
+}
+
+html,
+body {
+  background-color: var(--color-ink-950);
+  color: var(--color-parchment);
+}
+
+body {
+  min-height: 100vh;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+/* Tailwind v4 defaults unset border-color utilities to currentColor; this
+   keeps a plain `border` (no explicit color utility) from ever rendering
+   bright against the dark panels. */
+* {
+  border-color: var(--color-rule);
+}
+
+::selection {
+  background-color: var(--color-gold);
+  color: var(--color-ink-950);
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-gold);
+  outline-offset: 2px;
+}
+
+/* On-theme scrollbar instead of the browser's light-mode default chrome. */
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+::-webkit-scrollbar-track {
+  background: var(--color-ink-950);
+}
+
+::-webkit-scrollbar-thumb {
+  background-color: var(--color-ink-800);
+  border-radius: 9999px;
+  border: 2px solid var(--color-ink-950);
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background-color: var(--color-rule);
+}
+
+@supports (scrollbar-color: auto) {
+  * {
+    scrollbar-color: var(--color-ink-800) var(--color-ink-950);
+    scrollbar-width: thin;
+  }
+}
