@@ -12,10 +12,14 @@
     "tests/**/*.ts",
     "src/types/game.ts",
     "src/types/skills.ts",
+    "src/types/milestones.ts",
     "src/lib/game-config.ts",
     "src/lib/skill-config.ts",
     "src/lib/persistence-migration.ts",
     "src/lib/quest-progression.ts",
+    "src/lib/milestone-config.ts",
+    "src/lib/milestone-progression.ts",
+    "src/lib/skill-tree.ts",
     "src/store/useGameStore.ts"
   ]
 }
