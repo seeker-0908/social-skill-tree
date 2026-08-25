@@ -15,6 +15,7 @@
     "src/lib/game-config.ts",
     "src/lib/skill-config.ts",
     "src/lib/persistence-migration.ts",
+    "src/lib/quest-progression.ts",
     "src/store/useGameStore.ts"
   ]
 }
