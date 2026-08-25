@@ -4,7 +4,7 @@
 
 **Foundation established.** The upstream repository has been forked and cloned, its exact commit recorded and tagged, its dependency graph installed from the committed lockfile, its architecture inspected, and project guidance documented.
 
-Upstream verification defects remain recorded in `CURRENT_ARCHITECTURE.md`: the original source does not currently pass typecheck/build/lint and the character sheet crashes at runtime. Phase 0 does not hide or refactor those defects.
+The original upstream verification defects and their later stabilization status are recorded in `CURRENT_ARCHITECTURE.md`. Security hardening removed the known audit findings and login-capable demo credentials; runtime stabilization restored typecheck, production builds, and the character sheet. The obsolete lint command and a non-blocking Tailwind parser warning remain isolated tooling follow-ups.
 
 ## Phase 1 — Social progression domain model
 

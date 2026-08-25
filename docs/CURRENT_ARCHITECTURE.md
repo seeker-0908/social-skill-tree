@@ -106,7 +106,7 @@ Renaming STR/INT/DEX/CHA/WIL to social labels would preserve the wrong flat mode
 - Local-date recurrence logic is sensitive to time zones, daylight-saving changes, and malformed persisted timestamps.
 - The entire save is a single localStorage document with no migration or recovery path.
 - The Supabase schema is extensive but unused, which creates the appearance of integration without a tested sync contract.
-- Current upstream runtime and verification defects must be resolved in a separate, small setup-fix change before feature work.
+- The remaining lint-command migration and non-blocking Tailwind `@theme` build warning should be handled as isolated tooling maintenance rather than mixed into feature work.
 
 ## Baseline verification findings
 
@@ -119,3 +119,13 @@ Using Node.js 24.19.0 and npm 11.17.0 with the committed lockfile:
 - `npm run dev`: starts successfully and `/` returns HTTP 200 with the expected title, but the character sheet crashes at runtime because an icon element is rendered as a component. Zustand also warns that the `useLevelProgress` selector returns a fresh object snapshot and can loop.
 
 These are recorded upstream defects. No application source was changed during foundation work.
+
+## Post-baseline stabilization
+
+The security-hardening and runtime-stability branches subsequently resolved the blocking baseline findings without changing the product domain model:
+
+- `npm ci` succeeds with an explicit dependency install-script policy, and `npm audit` reports zero known vulnerabilities.
+- `npm run typecheck` succeeds after stabilizing the level-progress selector, returning icon component types from the shared resolver, and preserving the Quest Log control value types.
+- `npm run build` succeeds with Next.js 16.3.3. Turbopack still reports a non-blocking parser warning for Tailwind's `@theme` rule.
+- `npm run dev` serves `/` successfully; the character-sheet render loop and invalid icon-component crash are resolved.
+- `npm run lint` remains a tooling follow-up because the script still invokes the removed `next lint` command.
