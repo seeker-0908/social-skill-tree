@@ -1,0 +1,20 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "noEmit": false,
+    "incremental": false,
+    "module": "CommonJS",
+    "moduleResolution": "Node",
+    "outDir": ".test-dist",
+    "rootDir": "."
+  },
+  "include": [
+    "tests/**/*.ts",
+    "src/types/game.ts",
+    "src/types/skills.ts",
+    "src/lib/game-config.ts",
+    "src/lib/skill-config.ts",
+    "src/lib/persistence-migration.ts",
+    "src/store/useGameStore.ts"
+  ]
+}
