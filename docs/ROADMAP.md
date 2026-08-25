@@ -8,7 +8,7 @@ The original upstream verification defects and their later stabilization status 
 
 ## Phase 1 — Social progression domain model
 
-Design the Domain → Skill → Subskill → Metrics → Milestones model and its compatibility boundary with the current quest, XP, and persistence engines. Do not implement this hierarchy until the design and migration strategy are reviewed.
+**Design proposed; awaiting review.** The Domain → Skill → Subskill → Metrics → Milestones contract, compatibility boundary, and additive save-migration strategy are documented in `SOCIAL_PROGRESSION_DOMAIN_MODEL.md`. Do not implement the hierarchy until its open decisions are reviewed.
 
 ## Phase 2 — Social quest and reflection system
 
