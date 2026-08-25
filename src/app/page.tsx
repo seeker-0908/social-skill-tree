@@ -13,18 +13,20 @@
 
 import { useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { ScrollText, ShoppingBag, Swords, User } from 'lucide-react';
+import { Home as HomeIcon, Network, ScrollText, ShoppingBag, Swords } from 'lucide-react';
 
-import CharacterSheet from '@/components/game/CharacterSheet';
+import ProgressHome from '@/components/game/ProgressHome';
+import SkillTree from '@/components/game/SkillTree';
 import QuestLog from '@/components/game/QuestLog';
 import BossBattle from '@/components/game/BossBattle';
 import RewardShop from '@/components/game/RewardShop';
 import { useStoreHydration } from '@/store/useGameStore';
 
-type TabId = 'character' | 'quests' | 'bosses' | 'shop';
+type TabId = 'home' | 'tree' | 'quests' | 'bosses' | 'shop';
 
-const TABS: { id: TabId; label: string; icon: typeof User }[] = [
-  { id: 'character', label: 'Character Sheet', icon: User },
+const TABS: { id: TabId; label: string; icon: typeof HomeIcon }[] = [
+  { id: 'home', label: 'Home', icon: HomeIcon },
+  { id: 'tree', label: 'Skill Tree', icon: Network },
   { id: 'quests', label: 'Quests', icon: ScrollText },
   { id: 'bosses', label: 'Boss Fights', icon: Swords },
   { id: 'shop', label: 'Reward Shop', icon: ShoppingBag },
@@ -32,7 +34,7 @@ const TABS: { id: TabId; label: string; icon: typeof User }[] = [
 
 export default function Home() {
   const hasHydrated = useStoreHydration();
-  const [activeTab, setActiveTab] = useState<TabId>('character');
+  const [activeTab, setActiveTab] = useState<TabId>('home');
 
   if (!hasHydrated) {
     return <LoadingScreen />;
@@ -40,10 +42,10 @@ export default function Home() {
 
   return (
     <main className="min-h-screen px-4 py-10 sm:px-6">
-      <div className="mx-auto w-full max-w-3xl">
+      <div className="mx-auto w-full max-w-6xl">
         <header className="mb-8 text-center">
-          <h1 className="font-serif text-2xl font-bold tracking-tight text-parchment">Life RPG</h1>
-          <p className="mt-1 text-sm text-parchment-muted">Your real life, tracked as a character sheet.</p>
+          <h1 className="font-serif text-2xl font-bold tracking-tight text-parchment">Social Skill Tree</h1>
+          <p className="mt-1 text-sm text-parchment-muted">Practice, agency, and visible progress.</p>
         </header>
 
         <nav className="mb-8 flex justify-center" aria-label="Dashboard sections">
@@ -87,7 +89,8 @@ export default function Home() {
             exit={{ opacity: 0, y: -8 }}
             transition={{ duration: 0.2 }}
           >
-            {activeTab === 'character' && <CharacterSheet />}
+            {activeTab === 'home' && <ProgressHome onOpenTree={() => setActiveTab('tree')} onOpenQuests={() => setActiveTab('quests')} />}
+            {activeTab === 'tree' && <SkillTree />}
             {activeTab === 'quests' && <QuestLog />}
             {activeTab === 'bosses' && <BossBattle />}
             {activeTab === 'shop' && <RewardShop />}
