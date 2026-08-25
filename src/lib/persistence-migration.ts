@@ -1,5 +1,6 @@
 import type { SkillProgressMap } from '../types/skills';
 import { getSubskillById } from './skill-config';
+import { getMilestoneById } from './milestone-config';
 
 export type UnknownRecord = Record<string, unknown>;
 
@@ -19,11 +20,11 @@ function normalizeSkillRewards(value: unknown) {
   );
 }
 
-/** Defensive migration through v3. Legacy Stat XP is intentionally not translated. */
+/** Defensive migration through v4. Legacy Stat XP is intentionally not translated. */
 export function migratePersistedState(persistedState: unknown, _version: number): UnknownRecord {
-  if (!isRecord(persistedState)) return { skillProgress: {} };
+  if (!isRecord(persistedState)) return { skillProgress: {}, questAttempts: [], milestoneProgress: {} };
 
-  const migrated: UnknownRecord = { ...persistedState, skillProgress: {}, questAttempts: [] };
+  const migrated: UnknownRecord = { ...persistedState, skillProgress: {}, questAttempts: [], milestoneProgress: {} };
   if (isRecord(persistedState.character)) {
     const { stats: _legacyStats, ...character } = persistedState.character;
     migrated.character = character;
@@ -53,6 +54,19 @@ export function migratePersistedState(persistedState: unknown, _version: number)
   }
   if (Array.isArray(persistedState.questAttempts)) {
     migrated.questAttempts = persistedState.questAttempts.filter((value) => isRecord(value));
+  }
+  if (isRecord(persistedState.milestoneProgress)) {
+    const milestoneProgress: UnknownRecord = {};
+    for (const [milestoneId, value] of Object.entries(persistedState.milestoneProgress)) {
+      if (!getMilestoneById(milestoneId) || !isRecord(value) || typeof value.completedAt !== 'string') continue;
+      milestoneProgress[milestoneId] = {
+        milestoneId,
+        completedAt: value.completedAt,
+        currentValueAtCompletion: typeof value.currentValueAtCompletion === 'number' ? Math.max(0, Math.floor(value.currentValueAtCompletion)) : 0,
+        rewardsApplied: true,
+      };
+    }
+    migrated.milestoneProgress = milestoneProgress;
   }
   return migrated;
 }

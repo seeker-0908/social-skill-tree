@@ -43,6 +43,7 @@ import type {
   UUID,
 } from '../types/game';
 import type { SkillProgressMap, SubskillId } from '../types/skills';
+import type { MilestoneProgressMap } from '../types/milestones';
 
 import {
   STREAK_MILESTONES,
@@ -57,6 +58,8 @@ import {
 } from '../lib/skill-config';
 import { migratePersistedState } from '../lib/persistence-migration';
 import { calculateExperienceRewards, isPersonalDifficulty } from '../lib/quest-progression';
+import { MILESTONES } from '../lib/milestone-config';
+import { evaluateMilestones } from '../lib/milestone-progression';
 
 const nonBrowserStorage: StateStorage = {
   getItem: () => null,
@@ -507,6 +510,29 @@ function createReflection(draft: QuestReflectionDraft | undefined, now: string) 
   return Object.entries(reflection).some(([key, value]) => key !== 'updatedAt' && value.length > 0) ? reflection : null;
 }
 
+function applyNewMilestones(
+  character: Character,
+  skillProgress: SkillProgressMap,
+  questAttempts: QuestAttempt[],
+  milestoneProgress: MilestoneProgressMap,
+  now: string,
+) {
+  const evaluation = evaluateMilestones(MILESTONES, { character, skillProgress, questAttempts, milestoneProgress }, now);
+  const skillRewards = evaluation.newlyCompleted.flatMap((definition) => definition.reward.skillRewards);
+  const rewardedSkillProgress = addSkillRewards(skillProgress, skillRewards);
+  if (!rewardedSkillProgress) return null;
+  const bonusGlobalXp = evaluation.newlyCompleted.reduce((total, definition) => total + definition.reward.globalXp, 0);
+  const xp = character.xp + bonusGlobalXp;
+  return {
+    character: { ...character, xp, level: getLevelProgress(xp).level, updatedAt: now },
+    skillProgress: rewardedSkillProgress,
+    milestoneProgress: evaluation.milestoneProgress,
+    newlyCompleted: evaluation.newlyCompleted,
+    skillRewards,
+    bonusGlobalXp,
+  };
+}
+
 /* -------------------------------------------------------------------------- */
 /*  State shape                                                               */
 /* -------------------------------------------------------------------------- */
@@ -516,6 +542,7 @@ export interface GameState {
   skillProgress: SkillProgressMap;
   quests: Quest[];
   questAttempts: QuestAttempt[];
+  milestoneProgress: MilestoneProgressMap;
   bosses: Boss[];
   shopItems: ShopItem[];
   inventory: InventoryEntry[];
@@ -548,7 +575,7 @@ export interface GameActions {
 }
 
 export type GameStore = GameState & GameActions;
-type PersistedGameState = Pick<GameState, 'character' | 'skillProgress' | 'quests' | 'questAttempts' | 'bosses' | 'shopItems' | 'inventory' | 'purchaseHistory' | 'unlockedThemes'>;
+type PersistedGameState = Pick<GameState, 'character' | 'skillProgress' | 'quests' | 'questAttempts' | 'milestoneProgress' | 'bosses' | 'shopItems' | 'inventory' | 'purchaseHistory' | 'unlockedThemes'>;
 
 function createInitialState(): GameState {
   const boss = createSeedBoss();
@@ -557,6 +584,7 @@ function createInitialState(): GameState {
     skillProgress: {},
     quests: createSeedQuests(boss.id),
     questAttempts: [],
+    milestoneProgress: {},
     bosses: [boss],
     shopItems: createSeedShopItems(),
     inventory: [],
@@ -648,30 +676,6 @@ export const useGameStore = create<GameStore>()(
 
         const events: GameEvent[] = [];
 
-        // Character XP / level
-        const newCharXp = state.character.xp + gainedXp;
-        const prevLevel = state.character.level;
-        const { level: newLevel } = getLevelProgress(newCharXp);
-        if (newLevel > prevLevel) {
-          events.push(createEvent('LEVEL_UP', `Level up! You reached level ${newLevel}.`, { newLevel }));
-        }
-
-        // Subskill XP / derived level
-        for (const reward of gainedSkills) {
-          const definition = getSubskillById(reward.subskillId);
-          if (!definition || reward.xp <= 0) continue;
-          const previousLevel = getLevelProgress(getSubskillXp(state.skillProgress, reward.subskillId)).level;
-          const currentLevel = getLevelProgress(getSubskillXp(nextSkillProgress, reward.subskillId)).level;
-          if (currentLevel > previousLevel) {
-            events.push(
-              createEvent('SKILL_LEVEL_UP', `${definition.name} reached level ${currentLevel}!`, {
-                subskillId: reward.subskillId,
-                newLevel: currentLevel,
-              }),
-            );
-          }
-        }
-
         // Overall character streak
         const lastActiveKey = isoDateKey(state.character.lastActiveDate);
         let newCurrentStreak = state.character.currentStreak;
@@ -724,6 +728,61 @@ export const useGameStore = create<GameStore>()(
             }
           : { ...quest, updatedAt: nowISO };
 
+        const updatedAttempts = state.questAttempts.map((item) =>
+          item.id === attemptId
+            ? {
+                ...item,
+                status,
+                actualDifficulty,
+                reflection: createReflection(reflectionDraft, nowISO),
+                finishedAt: nowISO,
+                earnedGlobalXp: gainedXp,
+                earnedGold: gainedGold,
+                earnedSkillRewards: gainedSkills,
+              }
+            : item,
+        );
+
+        const milestoneResult = applyNewMilestones(
+          {
+            ...state.character,
+            xp: state.character.xp + gainedXp,
+            gold: state.character.gold + gainedGold,
+            currentStreak: newCurrentStreak,
+            bestStreak: newBestStreak,
+            lastActiveDate: nowISO,
+            updatedAt: nowISO,
+          },
+          nextSkillProgress,
+          updatedAttempts,
+          state.milestoneProgress,
+          nowISO,
+        );
+        if (!milestoneResult) return false;
+
+        if (milestoneResult.character.level > state.character.level) {
+          events.push(createEvent('LEVEL_UP', `Level up! You reached level ${milestoneResult.character.level}.`, { newLevel: milestoneResult.character.level }));
+        }
+
+        const affectedSubskills = new Set([...gainedSkills, ...milestoneResult.skillRewards].map((reward) => reward.subskillId));
+        for (const subskillId of affectedSubskills) {
+          const definition = getSubskillById(subskillId);
+          if (!definition) continue;
+          const previousLevel = getLevelProgress(getSubskillXp(state.skillProgress, subskillId)).level;
+          const currentLevel = getLevelProgress(getSubskillXp(milestoneResult.skillProgress, subskillId)).level;
+          if (currentLevel > previousLevel) {
+            events.push(createEvent('SKILL_LEVEL_UP', `${definition.name} reached level ${currentLevel}!`, { subskillId, newLevel: currentLevel }));
+          }
+        }
+
+        for (const milestone of milestoneResult.newlyCompleted) {
+          events.push(createEvent('MILESTONE_COMPLETED', `Milestone complete: ${milestone.name}.`, {
+            milestoneId: milestone.id,
+            globalXp: milestone.reward.globalXp,
+            badgeLabel: milestone.reward.badgeLabel,
+          }));
+        }
+
         events.push(
           createEvent(isFullCompletion ? 'QUEST_COMPLETED' : 'QUEST_ATTEMPTED', `"${quest.title}" ${isFullCompletion ? 'complete' : 'attempt recorded'} — +${gainedXp} XP, +${gainedGold} gold.`, {
             questId: quest.id,
@@ -733,32 +792,11 @@ export const useGameStore = create<GameStore>()(
         );
 
         set({
-          character: {
-            ...state.character,
-            xp: newCharXp,
-            level: newLevel,
-            gold: state.character.gold + gainedGold,
-            currentStreak: newCurrentStreak,
-            bestStreak: newBestStreak,
-            lastActiveDate: nowISO,
-            updatedAt: nowISO,
-          },
-          skillProgress: nextSkillProgress,
+          character: milestoneResult.character,
+          skillProgress: milestoneResult.skillProgress,
           quests: state.quests.map((q) => (q.id === quest.id ? updatedQuest : q)),
-          questAttempts: state.questAttempts.map((item) =>
-            item.id === attemptId
-              ? {
-                  ...item,
-                  status,
-                  actualDifficulty,
-                  reflection: createReflection(reflectionDraft, nowISO),
-                  finishedAt: nowISO,
-                  earnedGlobalXp: gainedXp,
-                  earnedGold: gainedGold,
-                  earnedSkillRewards: gainedSkills,
-                }
-              : item,
-          ),
+          questAttempts: updatedAttempts,
+          milestoneProgress: milestoneResult.milestoneProgress,
           bosses: newBosses,
           events: [...state.events, ...events],
         });
@@ -944,6 +982,29 @@ export const useGameStore = create<GameStore>()(
           return { ...boss, status: 'failed' as BossStatus, updatedAt: nowISO };
         });
 
+        const milestoneResult = applyNewMilestones(character, state.skillProgress, state.questAttempts, state.milestoneProgress, nowISO);
+        if (milestoneResult) {
+          if (milestoneResult.character.level > character.level) {
+            events.push(createEvent('LEVEL_UP', `Level up! You reached level ${milestoneResult.character.level}.`, { newLevel: milestoneResult.character.level }));
+          }
+          for (const milestone of milestoneResult.newlyCompleted) {
+            events.push(createEvent('MILESTONE_COMPLETED', `Milestone complete: ${milestone.name}.`, {
+              milestoneId: milestone.id,
+              globalXp: milestone.reward.globalXp,
+              badgeLabel: milestone.reward.badgeLabel,
+            }));
+          }
+          set({
+            character: milestoneResult.character,
+            skillProgress: milestoneResult.skillProgress,
+            milestoneProgress: milestoneResult.milestoneProgress,
+            quests,
+            bosses,
+            events: [...state.events, ...events],
+          });
+          return;
+        }
+
         set({ character, quests, bosses, events: [...state.events, ...events] });
       },
 
@@ -959,7 +1020,7 @@ export const useGameStore = create<GameStore>()(
     }),
     {
       name: 'life-rpg-storage',
-      version: 3,
+      version: 4,
       storage: createJSONStorage(() => (typeof window === 'undefined' ? nonBrowserStorage : localStorage)),
       migrate: (persistedState, version) => migratePersistedState(persistedState, version) as PersistedGameState,
       skipHydration: true,
@@ -968,6 +1029,7 @@ export const useGameStore = create<GameStore>()(
         skillProgress: state.skillProgress,
         quests: state.quests,
         questAttempts: state.questAttempts,
+        milestoneProgress: state.milestoneProgress,
         bosses: state.bosses,
         shopItems: state.shopItems,
         inventory: state.inventory,
