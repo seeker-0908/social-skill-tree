@@ -1,4 +1,3 @@
-import React from 'react';
 import {
   Dumbbell,
   Brain,
@@ -18,10 +17,10 @@ import {
   Plus,
   Trash2,
   AlertCircle,
-  LucideProps,
+  type LucideIcon,
 } from 'lucide-react';
 
-const ICON_MAP: Record<string, React.FC<LucideProps>> = {
+const ICON_MAP: Record<string, LucideIcon> = {
   STR: Dumbbell,
   INT: Brain,
   DEX: Zap,
@@ -49,7 +48,6 @@ const ICON_MAP: Record<string, React.FC<LucideProps>> = {
 /**
  * Resolves a string icon name to a Lucide React component with a fallback.
  */
-export function resolveIcon(name: string, props: LucideProps = {}) {
-  const IconComponent = ICON_MAP[name] || ICON_MAP[name.toUpperCase()] || AlertCircle;
-  return React.createElement(IconComponent, { size: 20, ...props });
+export function resolveIcon(name: string): LucideIcon {
+  return ICON_MAP[name] || ICON_MAP[name.toUpperCase()] || AlertCircle;
 }
