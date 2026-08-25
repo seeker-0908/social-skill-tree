@@ -19,7 +19,7 @@
  */
 
 import { useShallow } from 'zustand/react/shallow';
-import { useEffect } from 'react';
+import { useEffect, useMemo } from 'react';
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 
@@ -864,7 +864,8 @@ export function useCharacter(): Character {
 }
 
 export function useLevelProgress() {
-  return useGameStore((state) => getLevelProgress(state.character.xp));
+  const xp = useGameStore((state) => state.character.xp);
+  return useMemo(() => getLevelProgress(xp), [xp]);
 }
 export function useActiveQuests(): Quest[] {
   return useGameStore(
