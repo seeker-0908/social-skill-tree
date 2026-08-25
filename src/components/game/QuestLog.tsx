@@ -155,14 +155,14 @@ export default function QuestLog() {
               />
               <div className="flex flex-wrap gap-4">
                 <FormGroup label="Type">
-                  <SegmentedControl
+                  <SegmentedControl<QuestType>
                     options={QUEST_TYPES.map((t) => ({ value: t, label: QUEST_TYPE_LABELS[t] }))}
                     value={type}
                     onChange={setType}
                   />
                 </FormGroup>
                 <FormGroup label="Difficulty">
-                  <SegmentedControl
+                  <SegmentedControl<Difficulty>
                     options={DIFFICULTY_LEVELS.map((d) => ({ value: d, label: d.charAt(0).toUpperCase() + d.slice(1) }))}
                     value={difficulty}
                     onChange={setDifficulty}
