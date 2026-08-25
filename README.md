@@ -248,7 +248,7 @@ The app works completely offline; connect Supabase only when you want the save f
    supabase link --project-ref your-project-ref
    supabase db push
    ```
-3. For local development, `supabase start` followed by `supabase db reset` applies the schema **and** runs the seed block, giving you a fully populated demo account (`demo@life-rpg.dev`) to develop against immediately.
+3. For local development, `supabase start` followed by `supabase db reset` applies the schema **and** runs the seed block, giving you fully populated demo data owned by the placeholder user `demo@life-rpg.dev`. The placeholder intentionally has no password and cannot sign in; create a real local test user through Supabase Auth when authentication testing begins.
 4. Wire up `@supabase/supabase-js` and swap the Zustand store's `persist` storage (or add a sync middleware) to read/write through Supabase instead of — or alongside — `localStorage`. The camelCase client types in `src/types/game.ts` map directly onto the snake_case columns in `schema.sql`.
 
 ## The XP Curve

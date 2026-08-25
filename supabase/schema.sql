@@ -439,10 +439,10 @@ create policy "game_events_delete_own" on public.game_events for delete using (a
 -- ----------------------------------------------------------------------------
 -- 8. Seed data — a fully populated demo save file for local testing
 -- ----------------------------------------------------------------------------
--- Creates one demo auth user (local Supabase dev only — `supabase start`
--- provisions the real `auth` schema this relies on). Signing up will not
--- collide with this: real users get fresh UUIDs from GoTrue, this script
--- pins fixed ones so the rest of the seed block can reference them.
+-- Creates one non-login-capable placeholder auth row for deterministic demo
+-- data. The row intentionally has no encrypted password, so applying this
+-- schema must never create an account with publicly known credentials. Real
+-- users get fresh UUIDs from GoTrue and do not collide with this fixed ID.
 
 do $$
 declare
@@ -468,7 +468,7 @@ begin
     '00000000-0000-0000-0000-000000000000',
     demo_user_id,
     'authenticated', 'authenticated', 'demo@life-rpg.dev',
-    crypt('demo-password-123', gen_salt('bf')),
+    null,
     now(), now(),
     '{"provider":"email","providers":["email"]}'::jsonb, '{}'::jsonb,
     now(), now(), '', '', '', ''
