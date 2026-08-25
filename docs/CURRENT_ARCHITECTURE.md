@@ -13,7 +13,8 @@
 - `src/types/skills.ts`: framework-independent Domain, Skill, Subskill, reward, and progress types.
 - `src/lib/skill-config.ts`: the centralized built-in taxonomy, stable-ID lookup, hierarchy selectors, reward validation/scaling, and derived aggregation.
 - `src/lib/game-config.ts`: shared XP curve, difficulty multipliers, themes, rarity, streak milestones, and character factory.
-- `src/lib/persistence-migration.ts`: defensive version 1 → 2 local-save migration.
+- `src/lib/quest-progression.ts`: personal-difficulty validation and deterministic attempt reward calculations.
+- `src/lib/persistence-migration.ts`: defensive local-save migration through version 3.
 - `src/store/useGameStore.ts`: transactional Zustand actions and persisted player state.
 
 ## Social progression model
@@ -28,21 +29,21 @@ Only Subskills receive XP directly. `SkillProgressMap` stores lifetime cumulativ
 
 The bundled catalog currently contains Communication, Social Navigation, and Agency. It is configuration rather than schema; another Domain can be added without adding fields to the character or quest types.
 
-## Quest completion flow
+## Quest-attempt lifecycle
 
-1. `QuestLog` calls `completeQuest(questId)`.
-2. The store rejects a missing/non-active quest.
-3. Global XP, gold, and each `SkillReward` are scaled with the existing difficulty configuration.
-4. Every reward Subskill ID and XP value is validated before state changes; an invalid reward rejects the transaction.
-5. Global character XP/level and Subskill lifetime XP are updated.
-6. Subskill level-up and character level-up events are emitted.
-7. Existing streak, recurrence, boss damage, completion timestamp, and persistence behavior runs in the same transaction.
+1. `QuestLog` starts a Quest with a required 1–10 anticipated difficulty for Practice and Real-world activities and an optional note.
+2. The store creates a separate `QuestAttempt` snapshot and prevents a second active attempt for the same Quest.
+3. The player records the attempt as completed or partial with required actual difficulty, or skips it without penalty.
+4. The reward engine validates the authored Quest and personal rating before any state change.
+5. Authored difficulty scaling is applied first, followed by the bounded personal-difficulty bonus and the completion factor. Partial attempts receive 50%; completed attempts receive 100%; skipped attempts receive zero.
+6. Global and Subskill XP, gold, streaks, recurrence, and linked Boss damage update atomically. Only completed attempts complete the Quest and damage its Boss.
+7. The persisted attempt stores the exact earned rewards and optional reflection. Reflection edits never affect XP.
 
-One quest may reward multiple Subskills with independent base XP. Global character XP remains separate from skill XP and does not depend on another person's response.
+Completion means the intended action was genuinely attempted. Another person's response or any external outcome is deliberately absent from the reward calculation.
 
 ## State and persistence
 
-Zustand persists under `life-rpg-storage` with schema version 2. Persisted slices are character, skill progress, quests, bosses, shop items, inventory, purchase history, and unlocked themes. Transient events and hydration state are excluded.
+Zustand persists under `life-rpg-storage` with schema version 3. Persisted slices are character, skill progress, quests, quest attempts, bosses, shop items, inventory, purchase history, and unlocked themes. Transient events and hydration state are excluded.
 
 The explicit version 1 → 2 migration:
 
@@ -54,11 +55,14 @@ The explicit version 1 → 2 migration:
 
 Manual hydration remains enabled to avoid server-side localStorage access. Page reloads preserve global and Subskill progress.
 
+The version 2 → 3 migration preserves all Phase 2 progress, assigns existing Quests the `practice` activity kind, and initializes empty attempt history. Existing version 3 attempt history is retained.
+
 ## UI
 
 - `CharacterSheet` displays global Life level and a functional grouped Domain/Skill/Subskill summary.
 - The fixed five-axis radar and highest-Stat archetype are retired.
-- `QuestLog` creates quests against any registered Subskill and displays resolved reward names.
+- `QuestLog` creates Practice or Real-world Quests against any registered Subskill, guides the start/finish/skip lifecycle, and displays attempt history and basic difficulty summaries.
+- Reflections can be added or edited from history and remain local to the browser save.
 - Bosses, reward shop, inventory, themes, gold, recurrence, and streaks remain with minimum compatibility changes.
 - The polished navigable skill tree is deferred to Phase 4.
 
@@ -70,15 +74,17 @@ The dependency-free test setup uses TypeScript plus Node's built-in test runner.
 - difficulty scaling and level derivation;
 - invalid-ID atomic rejection;
 - hierarchy parent/child resolution and aggregation;
-- quest completion awarding global and Subskill XP;
-- safe version 1 migration without semantic Stat mapping.
+- full, partial, and skipped attempts;
+- bounded personal-difficulty rewards and deterministic multiplier composition;
+- actual and anticipated rating validation, reflection storage, and outcome-independent completion;
+- attempt history plus safe version 1, 2, and 3 migration behavior.
 
 Current verification:
 
 - `npm run typecheck`: passes.
-- `npm test`: 9 tests pass.
+- `npm test`: 18 tests pass.
 - `npm run build`: passes; Turbopack retains the known non-blocking Tailwind `@theme` parser warning.
-- Manual local browser verification: dashboard and hierarchy render; quest completion updates global/Subskill/parent progress; reload preserves progress; no console errors observed.
+- Manual local browser verification: a Real-world attempt earned the calculated global and Clarity XP, stored before/after ratings and reflection, and survived reload; a skipped Practice attempt changed no XP; no console errors observed.
 - `npm run lint`: still invokes the removed `next lint` command and remains a tooling follow-up.
 
 ## Supabase boundary
@@ -87,8 +93,8 @@ Current verification:
 
 ## Deferred work and risks
 
-- Attempts, anticipated/actual difficulty, reflections, skips, and quest modification belong to Phase 3.
 - Metrics and milestones need a design tied to attempt history rather than mutable XP snapshots.
+- Adaptive recommendations must remain deterministic and inspectable before optional AI coaching is introduced.
 - Catalog version upgrades and cloud conflict resolution remain undefined.
 - The store still combines domain rules, date logic, persistence, and UI event creation.
 - Recurrence date logic lacks boundary tests for time zones and daylight-saving transitions.

@@ -41,3 +41,33 @@
 **Decision:** Persist cumulative Subskill XP records rather than an event-sourced ledger. Levels are derived.
 
 **Reason:** This is the smallest model needed for deterministic progression. Attempt and reflection history belongs to the next phase.
+
+## ADR-008 — Every Quest start creates a separate attempt
+
+**Decision:** A reusable Quest owns multiple `QuestAttempt` history records. An attempt follows `started → completed | partial | skipped` and snapshots its ratings and rewards.
+
+**Reason:** Repeated practice must retain an honest history without overloading or mutating the authored Quest.
+
+## ADR-009 — Effort, not external response, determines completion
+
+**Decision:** Completed means the intended action was genuinely attempted. The system does not ask whether another person responded favorably.
+
+**Reason:** Social outcomes are only partly controllable; tying rewards to them would undermine agency and reinforce avoidance.
+
+## ADR-010 — Personal difficulty is bounded and deterministic
+
+**Decision:** A required 1–10 personal rating provides a bounded bonus to global and Subskill XP: 0% for 1–3, 10% for 4–5, 20% for 6–7, 30% for 8–9, and 20% for 10. Authored difficulty is applied first. Completed attempts earn 100%, partial attempts 50%, and skips zero.
+
+**Reason:** Personal challenge should matter without making extreme ratings optimal or allowing self-ratings to dominate authored progression.
+
+## ADR-011 — Reflection is private and progression-neutral
+
+**Decision:** Reflections are optional, local-first, and editable. Their content never changes XP or completion status.
+
+**Reason:** Reflection should support learning without coercing disclosure or incentivizing performative answers.
+
+## ADR-012 — Skipping has no penalty
+
+**Decision:** A skipped attempt remains in history but changes no XP, gold, streak, recurrence, or Boss state.
+
+**Reason:** Recording a changed decision is useful; punishing it would encourage false completion records.

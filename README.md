@@ -34,7 +34,7 @@ Social Skill Tree is a local-first adaptation of Life RPG with configurable Doma
 
 ## What This Is
 
-Social Skill Tree is a private progression dashboard for practicing real-world capabilities. Quests award global Life XP and one or more configurable Subskills; Skill and Domain progress is derived from their descendants. The retained Boss, gold, reward, streak, and theme systems provide optional motivation without determining a person's worth.
+Social Skill Tree is a private progression dashboard for practicing real-world capabilities. Practice and Real-world Quests create attempt history, recognize genuine effort independently of other people's responses, and award global Life XP plus one or more configurable Subskills. Skill and Domain progress is derived from their descendants. The retained Boss, gold, reward, streak, and theme systems provide optional motivation without determining a person's worth.
 
 It runs entirely offline on versioned `localStorage`. The checked-in Supabase schema is an inactive upstream reference and is not connected to the client.
 
@@ -44,7 +44,7 @@ It runs entirely offline on versioned `localStorage`. The checked-in Supabase sc
 |---|---|
 | **Skill Hierarchy** | Configurable Domain → Skill → Subskill definitions with stable IDs and player progress stored separately. |
 | **XP & Progression** | Non-linear leveling: `XP to clear level N = 100 × N^1.5`. Subskill XP is cumulative; parent progress is derived. |
-| **Quest Engine** | Dailies, Main Quests, and Side Quests. Each can award global XP, gold, and multiple Subskills through difficulty scaling. |
+| **Quest Engine** | Practice and Real-world activities with anticipated/actual difficulty, completed/partial/skipped attempts, deterministic bounded rewards, editable reflections, and persisted history. |
 | **Boss Battles** | Long-term goals as multi-day encounters with an HP bar, narrative phase thresholds, and a deadline. Linked quests chip away at HP on completion. |
 | **Reward Shop** | Spend gold on real-world rewards (a guilt-free gaming night, a cheat meal) or unlockable cosmetics (avatar frames, titles, banners, badges). |
 | **Streaks** | Per-quest streaks and an overall daily-engagement streak, both streak-safe against timezones and both correctly reset on a missed cycle. |
@@ -98,16 +98,18 @@ sequenceDiagram
     actor Player
     participant QL as QuestLog.tsx
     participant Store as useGameStore
-    participant Cfg as game-config.ts
+    participant Rules as quest-progression.ts
     participant Reactors as CharacterSheet / BossBattle
 
-    Player->>QL: Click "Complete"
-    QL->>Store: completeQuest(id)
-    Store->>Cfg: applyDifficultyToXp / ToGold / ToSkillRewards
-    Store->>Cfg: getLevelProgress(newXp)
-    Cfg-->>Store: level, progress
-    Store->>Store: update character, quest, linked boss
-    Store->>Store: push GameEvents (QUEST_COMPLETED, LEVEL_UP?, BOSS_DAMAGED?)
+    Player->>QL: Start with anticipated difficulty
+    QL->>Store: startQuest(id, rating, note)
+    Store-->>QL: persisted started attempt
+    Player->>QL: Record completed or partial attempt
+    QL->>Store: finishQuestAttempt(id, status, actual, reflection)
+    Store->>Rules: calculateExperienceRewards(quest, attempt)
+    Rules-->>Store: validated global / gold / Subskill rewards
+    Store->>Store: atomically update progression and attempt history
+    Store->>Store: push GameEvents (QUEST_ATTEMPTED, LEVEL_UP?, BOSS_DAMAGED?)
     Store-->>QL: true
     QL->>QL: play("questComplete") + confetti()
     Store--)Reactors: new events land in the shared log

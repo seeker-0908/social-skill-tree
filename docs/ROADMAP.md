@@ -12,15 +12,15 @@ The original upstream verification defects and their later stabilization status 
 
 ## Phase 3 — Social quest and reflection system
 
-Model effort-based quest completion, personal difficulty, attempts, reflections, skips, and modifications without penalizing outcomes outside the user's control.
+**Complete.** Practice and Real-world Quests now create separate attempt history, capture anticipated and actual personal difficulty, support completed/partial/skipped outcomes, award bounded deterministic rewards for genuine effort, and store optional editable reflections without penalizing outcomes outside the user's control.
 
-## Phase 4 — Hierarchical skill tree
+## Phase 4 — Adaptive quest progression and coaching foundation
 
-Implement navigable skill-tree progression using the approved domain model.
+Use attempt history to provide transparent, deterministic Quest suggestions, pacing, and next-step guidance. Add navigable skill-tree progression where it improves choosing and understanding those activities. Recommendations must be explainable and work without AI.
 
 ## Phase 5 — Adaptive AI coaching
 
-Add optional, separable recommendation and coaching capabilities. AI must not control progression or become a dependency of the core engine.
+Add optional, separable coaching language on top of the deterministic recommendation layer. AI must not control progression or become a dependency of the core engine.
 
 ## Phase 6 — Speaking Coach
 
