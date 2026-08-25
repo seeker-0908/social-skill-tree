@@ -2,7 +2,7 @@
 
 ## Status
 
-**Phase 1 design proposal — review required before implementation.**
+**Superseded design proposal.** The implemented Phase 2 decisions are recorded in `SKILL_MODEL.md` and `DECISIONS.md`; those documents govern where this earlier additive proposal differs.
 
 This document defines the first domain boundary for Social Skill Tree. It does not authorize replacing the current five-stat system or changing quest-completion behavior. Implementation should begin only after the hierarchy, progress rules, and migration decisions below are approved.
 

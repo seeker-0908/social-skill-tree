@@ -1,6 +1,6 @@
 # Roadmap
 
-## Phase 0 — Development foundation and upstream baseline
+## Phase 1 — Development foundation and upstream baseline
 
 **Foundation established.** The upstream repository has been forked and cloned, its exact commit recorded and tagged, its dependency graph installed from the committed lockfile, its architecture inspected, and project guidance documented.
 
@@ -8,7 +8,7 @@ The original upstream verification defects and their later stabilization status 
 
 ## Phase 2 — Social progression domain model
 
-**Implementation in progress.** The approved Domain → Skill → Subskill → Progress contract is documented in `SKILL_MODEL.md`, with persistence and architecture decisions in `DATA_MODEL.md` and `DECISIONS.md`.
+**Complete.** The application now uses stable, configurable Domain → Skill → Subskill definitions, lifetime Subskill XP, derived parent progression, generic quest rewards, versioned local persistence, automated tests, and a functional grouped progress UI. The model is documented in `SKILL_MODEL.md`, with persistence and architecture decisions in `DATA_MODEL.md` and `DECISIONS.md`.
 
 ## Phase 3 — Social quest and reflection system
 

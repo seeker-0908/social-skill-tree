@@ -17,4 +17,4 @@ The eventual product may include:
 - Speaking practice, transcription, and analysis
 - Long-term progress insights
 
-Most of those capabilities are intentionally outside the current implementation phase. The present foundation preserves the upstream Life RPG application, records its architecture and baseline, and establishes constraints for a deliberate domain-model redesign. It does not introduce AI, speaking analysis, authentication, Supabase integration, or other major product features.
+The current application implements the local-first Domain → Skill → Subskill progression foundation and generic quest rewards. Attempts, reflections, personal difficulty, polished tree navigation, AI, speaking analysis, authentication, and cloud synchronization remain later phases.

@@ -1,9 +1,9 @@
 <div align="center">
 
-# ⚔️ Life RPG
+# Social Skill Tree
 
-**Turn your actual life into a character sheet.**
-Real workouts, real study sessions, real deadlines — tracked as Stats, Quests, and Boss Fights.
+**Build real-world capabilities through practice, agency, and visible progress.**
+Social Skill Tree is a local-first adaptation of Life RPG with configurable Domains, Skills, and Subskills.
 
 ![Next.js](https://img.shields.io/badge/Next.js-16-black?style=flat-square&logo=next.js&logoColor=white)
 ![TypeScript](https://img.shields.io/badge/TypeScript-Strict-3178C6?style=flat-square&logo=typescript&logoColor=white)
@@ -34,17 +34,17 @@ Real workouts, real study sessions, real deadlines — tracked as Stats, Quests,
 
 ## What This Is
 
-Life RPG is a gamification dashboard: a personal habit tracker with the mechanical depth of an actual RPG instead of a bare checklist. Log a workout, a coding session, or a guitar practice as a **Quest** and watch a **Strength / Intelligence / Dexterity / Charisma / Willpower** stat sheet level up in real time. Turn a certification exam or a big project into a multi-day **Boss Battle** with an HP bar that only drops when you put in the work. Spend earned gold on real-world rewards — or on cosmetic flair for the character sheet itself.
+Social Skill Tree is a private progression dashboard for practicing real-world capabilities. Quests award global Life XP and one or more configurable Subskills; Skill and Domain progress is derived from their descendants. The retained Boss, gold, reward, streak, and theme systems provide optional motivation without determining a person's worth.
 
-It runs entirely offline on `localStorage` out of the box (open it and it just works), with a complete Postgres/Supabase schema included for when you want it to sync across devices.
+It runs entirely offline on versioned `localStorage`. The checked-in Supabase schema is an inactive upstream reference and is not connected to the client.
 
 ## Core Systems
 
 | System | What it does |
 |---|---|
-| **Character Attributes** | Five stats — `STR` `INT` `DEX` `CHA` `WIL` — each with its own XP curve, visualized on a radar chart. |
-| **XP & Progression** | Non-linear leveling: `XP to clear level N = 100 × N^1.5`. Character level and each stat's level use the identical curve. |
-| **Quest Engine** | Dailies, Main Quests, and Side Quests. Each awards XP, gold, and stat-specific XP, scaled by a five-tier difficulty multiplier. |
+| **Skill Hierarchy** | Configurable Domain → Skill → Subskill definitions with stable IDs and player progress stored separately. |
+| **XP & Progression** | Non-linear leveling: `XP to clear level N = 100 × N^1.5`. Subskill XP is cumulative; parent progress is derived. |
+| **Quest Engine** | Dailies, Main Quests, and Side Quests. Each can award global XP, gold, and multiple Subskills through difficulty scaling. |
 | **Boss Battles** | Long-term goals as multi-day encounters with an HP bar, narrative phase thresholds, and a deadline. Linked quests chip away at HP on completion. |
 | **Reward Shop** | Spend gold on real-world rewards (a guilt-free gaming night, a cheat meal) or unlockable cosmetics (avatar frames, titles, banners, badges). |
 | **Streaks** | Per-quest streaks and an overall daily-engagement streak, both streak-safe against timezones and both correctly reset on a missed cycle. |
@@ -55,15 +55,14 @@ It runs entirely offline on `localStorage` out of the box (open it and it just w
 - **Framework:** Next.js 16 (App Router) + React 19 + TypeScript (strict mode)
 - **Styling:** Tailwind CSS 4
 - **Animation:** Framer Motion + `canvas-confetti`
-- **Charts:** Recharts (radar chart)
 - **State:** Zustand, with `persist` middleware for `localStorage`
 - **Audio:** Web Audio API — every sound effect is synthesized in-browser, zero audio files
-- **Backend (optional):** Supabase (Postgres + Auth + Row Level Security)
+- **Future backend reference:** Supabase schema (inactive; not client-connected)
 - **Icons:** lucide-react
 
 ## Architecture
 
-The app is fully playable with zero backend: the Zustand store is the source of truth, persisted to `localStorage`. Supabase is an opt-in sync layer — `supabase/schema.sql` mirrors the client's data model field-for-field so wiring up cloud sync later is a thin mapping exercise, not a redesign.
+The app is fully playable with zero backend: the Zustand store is the source of truth, persisted to `localStorage`. Static hierarchy definitions live in `skill-config.ts`; mutable Subskill XP is stored separately. A future cloud model requires the redesign documented in `docs/DATA_MODEL.md`.
 
 ```mermaid
 flowchart TD
@@ -92,7 +91,7 @@ flowchart TD
     Auth -.-> PG
 ```
 
-Every store action that changes XP, gold, or HP pushes a `GameEvent` onto a shared, transient event log rather than calling into other components directly. `QuestLog` completes a quest and reacts to its own click immediately (sound + confetti from the exact button pressed); `CharacterSheet` and `BossBattle` independently watch that same event log for `LEVEL_UP`, `STAT_LEVEL_UP`, `BOSS_DAMAGED`, and `BOSS_DEFEATED` and react on their own — so a quest completed in the log can shake a boss's HP bar in a completely different component without either one importing the other.
+Every store action that changes XP, gold, or HP pushes a `GameEvent` onto a shared, transient event log rather than calling into other components directly. `CharacterSheet` reacts to `LEVEL_UP` and `SKILL_LEVEL_UP`; `BossBattle` independently reacts to Boss events.
 
 ```mermaid
 sequenceDiagram
@@ -104,7 +103,7 @@ sequenceDiagram
 
     Player->>QL: Click "Complete"
     QL->>Store: completeQuest(id)
-    Store->>Cfg: applyDifficultyToXp / ToGold / ToStatRewards
+    Store->>Cfg: applyDifficultyToXp / ToGold / ToSkillRewards
     Store->>Cfg: getLevelProgress(newXp)
     Cfg-->>Store: level, progress
     Store->>Store: update character, quest, linked boss
@@ -117,7 +116,7 @@ sequenceDiagram
 
 ## Database Schema
 
-`supabase/schema.sql` is a complete, RLS-secured Postgres schema — every table, index, trigger, and policy applies cleanly with `supabase db reset` and has been validated end-to-end against a real Postgres instance, including the seed data block. A trigger on `auth.users` auto-provisions a fresh character (and that character's five stats, and the `classic` theme) the instant someone signs up, so the client never runs a manual "create my save file" step. Another trigger recomputes `level` from `xp` on every write using the exact same `100 × N^1.5` curve as the TypeScript layer, so the formula can't drift between client and server.
+`supabase/schema.sql` documents the upstream Life RPG database and still contains its fixed-Stat model. It is not current application parity, is not connected, and should not be deployed for Social Skill Tree. The normalized future model is outlined in `docs/DATA_MODEL.md`.
 
 ```mermaid
 erDiagram
@@ -236,35 +235,26 @@ npm install --save-dev @types/canvas-confetti
 npm run dev
 ```
 
-Open `http://localhost:3000` — the store seeds itself with a starter character, five stats, a demo boss, and a stocked shop, so there's a fully populated, tab-navigable dashboard on the very first load. No Supabase connection required.
+Open `http://localhost:3000` — the store seeds a starter character, representative social quests, the configurable skill hierarchy, a demo boss, and a stocked shop. No Supabase connection is required.
 
-## Connecting Supabase (Optional)
+## Connecting Supabase (Deferred)
 
-The app works completely offline; connect Supabase only when you want the save file to sync across devices.
-
-1. Create a project at [supabase.com](https://supabase.com) and copy `.env.local.example` to `.env.local`, filling in your project URL and anon key.
-2. Apply the schema — either paste `supabase/schema.sql` into the SQL Editor in the dashboard, or, with the [Supabase CLI](https://supabase.com/docs/guides/cli):
-   ```bash
-   supabase link --project-ref your-project-ref
-   supabase db push
-   ```
-3. For local development, `supabase start` followed by `supabase db reset` applies the schema **and** runs the seed block, giving you fully populated demo data owned by the placeholder user `demo@life-rpg.dev`. The placeholder intentionally has no password and cannot sign in; create a real local test user through Supabase Auth when authentication testing begins.
-4. Wire up `@supabase/supabase-js` and swap the Zustand store's `persist` storage (or add a sync middleware) to read/write through Supabase instead of — or alongside — `localStorage`. The camelCase client types in `src/types/game.ts` map directly onto the snake_case columns in `schema.sql`.
+The app works completely offline. Do not connect the legacy schema to this client; cloud persistence is deferred until the normalized model, privacy boundary, authentication, migration, and conflict behavior are designed. See `docs/DATA_MODEL.md`.
 
 ## The XP Curve
 
-Both character-level XP and each stat's XP use the same non-linear curve:
+Character, Subskill, Skill, and Domain display levels use the same non-linear curve:
 
 ```
 xpRequiredForLevel(N) = 100 × N^1.5
 ```
 
-This is the XP needed to advance *from* level `N` *to* level `N + 1` — level 1→2 costs 100 XP, level 2→3 costs ≈283, level 3→4 costs ≈520, and so on, so every level is a meaningfully bigger commitment than the last. `calculateLevel()` in `src/lib/game-config.ts` walks this curve to turn a lifetime XP total into a level; the identical formula is reimplemented in PL/pgSQL in `schema.sql` so a level computed by the database always agrees with one computed by the client. Quest and boss rewards are authored as base numbers and scaled by a five-tier difficulty multiplier (`trivial` 0.5× up to `epic` 3.5×) at the moment they're awarded.
+This is the XP needed to advance *from* level `N` *to* level `N + 1` — level 1→2 costs 100 XP, level 2→3 costs ≈283, and so on. `calculateLevel()` turns a lifetime XP total into a level. Quest rewards are authored as base numbers and scaled by a five-tier difficulty multiplier (`trivial` 0.5× up to `epic` 3.5×) when awarded.
 
 ## Roadmap
 
 - [ ] `ThemeProvider` to actually swap the Retro 8-Bit / Cyberpunk Neon / Dark Fantasy visual treatments at runtime
-- [ ] Supabase sync middleware for the Zustand store (schema is ready; see above)
+- [ ] Design and implement an opt-in normalized cloud model after the local-first phases are stable
 - [ ] Boss co-op: share a raid's HP bar across multiple characters
 - [ ] Push notifications for streak-at-risk reminders
 - [ ] Achievements / badges beyond the shop's cosmetic set
