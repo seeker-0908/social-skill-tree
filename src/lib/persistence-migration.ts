@@ -19,11 +19,11 @@ function normalizeSkillRewards(value: unknown) {
   );
 }
 
-/** Defensive v1→v2 migration. Legacy Stat XP is intentionally not translated. */
+/** Defensive migration through v3. Legacy Stat XP is intentionally not translated. */
 export function migratePersistedState(persistedState: unknown, _version: number): UnknownRecord {
   if (!isRecord(persistedState)) return { skillProgress: {} };
 
-  const migrated: UnknownRecord = { ...persistedState, skillProgress: {} };
+  const migrated: UnknownRecord = { ...persistedState, skillProgress: {}, questAttempts: [] };
   if (isRecord(persistedState.character)) {
     const { stats: _legacyStats, ...character } = persistedState.character;
     migrated.character = character;
@@ -32,7 +32,8 @@ export function migratePersistedState(persistedState: unknown, _version: number)
     migrated.quests = persistedState.quests.map((value) => {
       if (!isRecord(value)) return value;
       const { statRewards: _legacyRewards, ...quest } = value;
-      return { ...quest, skillRewards: normalizeSkillRewards(value.skillRewards) };
+      const activityKind = value.activityKind === 'real_world' ? 'real_world' : 'practice';
+      return { ...quest, activityKind, skillRewards: normalizeSkillRewards(value.skillRewards) };
     });
   }
   if (Array.isArray(persistedState.bosses)) {
@@ -49,6 +50,9 @@ export function migratePersistedState(persistedState: unknown, _version: number)
       progress[subskillId] = { subskillId, xp: Math.max(0, Math.floor(value.xp)) };
     }
     migrated.skillProgress = progress;
+  }
+  if (Array.isArray(persistedState.questAttempts)) {
+    migrated.questAttempts = persistedState.questAttempts.filter((value) => isRecord(value));
   }
   return migrated;
 }

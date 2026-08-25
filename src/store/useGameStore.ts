@@ -21,7 +21,7 @@
 import { useShallow } from 'zustand/react/shallow';
 import { useEffect, useMemo } from 'react';
 import { create } from 'zustand';
-import { persist } from 'zustand/middleware';
+import { createJSONStorage, persist, type StateStorage } from 'zustand/middleware';
 
 import type {
   Boss,
@@ -33,7 +33,9 @@ import type {
   InventoryEntry,
   PurchaseRecord,
   Quest,
+  QuestAttempt,
   QuestDraft,
+  QuestReflectionDraft,
   QuestRecurrence,
   QuestStatus,
   ShopItem,
@@ -45,18 +47,22 @@ import type { SkillProgressMap, SubskillId } from '../types/skills';
 import {
   STREAK_MILESTONES,
   THEME_DEFINITIONS,
-  applyDifficultyToGold,
-  applyDifficultyToXp,
   createNewCharacter,
   getLevelProgress,
 } from '../lib/game-config';
 import {
   addSkillRewards,
-  applyDifficultyToSkillRewards,
   getSubskillById,
   getSubskillXp,
 } from '../lib/skill-config';
 import { migratePersistedState } from '../lib/persistence-migration';
+import { calculateExperienceRewards, isPersonalDifficulty } from '../lib/quest-progression';
+
+const nonBrowserStorage: StateStorage = {
+  getItem: () => null,
+  setItem: () => undefined,
+  removeItem: () => undefined,
+};
 
 /* -------------------------------------------------------------------------- */
 /*  Date helpers (local-time, "did I do this today" comparisons)             */
@@ -198,6 +204,7 @@ function createSeedQuests(bossId: UUID): Quest[] {
       title: 'Start a conversation with someone',
       description: 'Take the first step and open a real conversation.',
       type: 'daily',
+      activityKind: 'real_world',
       status: 'active',
       difficulty: 'medium',
       skillRewards: [
@@ -224,6 +231,7 @@ function createSeedQuests(bossId: UUID): Quest[] {
       title: 'Explain an idea for five minutes',
       description: 'Practice making one idea clear and easy to follow.',
       type: 'daily',
+      activityKind: 'practice',
       status: 'active',
       difficulty: 'medium',
       skillRewards: [
@@ -250,6 +258,7 @@ function createSeedQuests(bossId: UUID): Quest[] {
       title: 'Ask a follow-up question',
       description: 'Listen for something you genuinely want to understand better.',
       type: 'daily',
+      activityKind: 'real_world',
       status: 'active',
       difficulty: 'easy',
       skillRewards: [{ subskillId: 'communication.conversation.follow-up-questions', xp: 12 }],
@@ -273,6 +282,7 @@ function createSeedQuests(bossId: UUID): Quest[] {
       title: 'Express one preference',
       description: 'Share what you would prefer in a low-stakes decision.',
       type: 'daily',
+      activityKind: 'real_world',
       status: 'active',
       difficulty: 'easy',
       skillRewards: [{ subskillId: 'communication.assertiveness.preferences', xp: 15 }],
@@ -296,6 +306,7 @@ function createSeedQuests(bossId: UUID): Quest[] {
       title: 'Join a group conversation',
       description: 'Join briefly; staying for a long time is not required.',
       type: 'daily',
+      activityKind: 'real_world',
       status: 'active',
       difficulty: 'trivial',
       skillRewards: [{ subskillId: 'social-navigation.group-participation.joining', xp: 10 }],
@@ -319,6 +330,7 @@ function createSeedQuests(bossId: UUID): Quest[] {
       title: 'Attend an activity alone',
       description: 'Choose an activity and arrive independently; the outcome does not affect completion.',
       type: 'main',
+      activityKind: 'real_world',
       status: 'active',
       difficulty: 'hard',
       skillRewards: [
@@ -345,6 +357,7 @@ function createSeedQuests(bossId: UUID): Quest[] {
       title: 'Recover from an awkward moment',
       description: 'Notice the discomfort, give yourself room, and continue with your day.',
       type: 'side',
+      activityKind: 'practice',
       status: 'active',
       difficulty: 'easy',
       skillRewards: [{ subskillId: 'agency.resilience.recovery', xp: 10 }],
@@ -480,6 +493,20 @@ function createSeedShopItems(): ShopItem[] {
   return items.map((item) => ({ id: crypto.randomUUID(), ...item }));
 }
 
+function createReflection(draft: QuestReflectionDraft | undefined, now: string) {
+  if (!draft) return null;
+  const reflection = {
+    summary: draft.summary.trim(),
+    whatHappened: draft.whatHappened.trim(),
+    whatWentWell: draft.whatWentWell.trim(),
+    whatWasHard: draft.whatWasHard.trim(),
+    whatLearned: draft.whatLearned.trim(),
+    nextTime: draft.nextTime.trim(),
+    updatedAt: now,
+  };
+  return Object.entries(reflection).some(([key, value]) => key !== 'updatedAt' && value.length > 0) ? reflection : null;
+}
+
 /* -------------------------------------------------------------------------- */
 /*  State shape                                                               */
 /* -------------------------------------------------------------------------- */
@@ -488,6 +515,7 @@ export interface GameState {
   character: Character;
   skillProgress: SkillProgressMap;
   quests: Quest[];
+  questAttempts: QuestAttempt[];
   bosses: Boss[];
   shopItems: ShopItem[];
   inventory: InventoryEntry[];
@@ -499,7 +527,10 @@ export interface GameState {
 
 export interface GameActions {
   addQuest: (draft: QuestDraft) => void;
-  completeQuest: (questId: UUID) => boolean;
+  startQuest: (questId: UUID, anticipatedDifficulty: number, note?: string) => UUID | null;
+  finishQuestAttempt: (attemptId: UUID, status: 'completed' | 'partial', actualDifficulty: number, reflection?: QuestReflectionDraft) => boolean;
+  skipQuestAttempt: (attemptId: UUID) => boolean;
+  updateAttemptReflection: (attemptId: UUID, reflection: QuestReflectionDraft) => boolean;
   addSkillXp: (subskillId: SubskillId, amount: number) => boolean;
   deleteQuest: (questId: UUID) => void;
   addBoss: (draft: BossDraft) => void;
@@ -517,7 +548,7 @@ export interface GameActions {
 }
 
 export type GameStore = GameState & GameActions;
-type PersistedGameState = Pick<GameState, 'character' | 'skillProgress' | 'quests' | 'bosses' | 'shopItems' | 'inventory' | 'purchaseHistory' | 'unlockedThemes'>;
+type PersistedGameState = Pick<GameState, 'character' | 'skillProgress' | 'quests' | 'questAttempts' | 'bosses' | 'shopItems' | 'inventory' | 'purchaseHistory' | 'unlockedThemes'>;
 
 function createInitialState(): GameState {
   const boss = createSeedBoss();
@@ -525,6 +556,7 @@ function createInitialState(): GameState {
     character: createNewCharacter('Adventurer'),
     skillProgress: {},
     quests: createSeedQuests(boss.id),
+    questAttempts: [],
     bosses: [boss],
     shopItems: createSeedShopItems(),
     inventory: [],
@@ -560,18 +592,57 @@ export const useGameStore = create<GameStore>()(
         set((state) => ({ quests: [...state.quests, quest] }));
       },
 
-      completeQuest: (questId) => {
+      startQuest: (questId, anticipatedDifficulty, note = '') => {
         const state = get();
-        const quest = state.quests.find((q) => q.id === questId);
-        if (!quest || quest.status !== 'active') return false;
+        const quest = state.quests.find((item) => item.id === questId);
+        if (!quest || quest.status !== 'active' || !isPersonalDifficulty(anticipatedDifficulty)) return null;
+        if (state.questAttempts.some((attempt) => attempt.questId === questId && attempt.status === 'started')) return null;
+        const now = new Date().toISOString();
+        const attempt: QuestAttempt = {
+          id: crypto.randomUUID(),
+          questId,
+          questTitleSnapshot: quest.title,
+          activityKind: quest.activityKind,
+          tagsSnapshot: [...quest.tags],
+          skillRewardsSnapshot: quest.skillRewards.map((reward) => ({ ...reward })),
+          anticipatedDifficulty,
+          startNote: note.trim(),
+          startedAt: now,
+          status: 'started',
+          actualDifficulty: null,
+          reflection: null,
+          finishedAt: null,
+          earnedGlobalXp: 0,
+          earnedGold: 0,
+          earnedSkillRewards: [],
+        };
+        set({ questAttempts: [...state.questAttempts, attempt] });
+        return attempt.id;
+      },
+
+      finishQuestAttempt: (attemptId, status, actualDifficulty, reflectionDraft) => {
+        const state = get();
+        const attempt = state.questAttempts.find((item) => item.id === attemptId);
+        const quest = attempt ? state.quests.find((item) => item.id === attempt.questId) : undefined;
+        if (!attempt || attempt.status !== 'started' || !quest || quest.status !== 'active' || !isPersonalDifficulty(actualDifficulty)) return false;
+
+        const rewards = calculateExperienceRewards({
+          baseGlobalXp: quest.xpReward,
+          baseGold: quest.goldReward,
+          skillRewards: attempt.skillRewardsSnapshot,
+          authoredDifficulty: quest.difficulty,
+          anticipatedDifficulty: attempt.anticipatedDifficulty,
+          status,
+        });
+        if (!rewards) return false;
 
         const now = new Date();
         const nowISO = now.toISOString();
         const today = dateKey(now);
 
-        const gainedXp = applyDifficultyToXp(quest.xpReward, quest.difficulty);
-        const gainedGold = applyDifficultyToGold(quest.goldReward, quest.difficulty);
-        const gainedSkills = applyDifficultyToSkillRewards(quest.skillRewards, quest.difficulty);
+        const gainedXp = rewards.globalXp;
+        const gainedGold = rewards.gold;
+        const gainedSkills = rewards.skillRewards;
         const nextSkillProgress = addSkillRewards(state.skillProgress, gainedSkills);
         if (!nextSkillProgress) return false;
 
@@ -618,7 +689,7 @@ export const useGameStore = create<GameStore>()(
 
         // Boss damage
         let newBosses = state.bosses;
-        if (quest.linkedBossId) {
+        if (status === 'completed' && quest.linkedBossId) {
           newBosses = state.bosses.map((boss) => {
             if (boss.id !== quest.linkedBossId || boss.status !== 'active') return boss;
             const newHp = Math.max(0, boss.currentHp - quest.bossDamage);
@@ -638,20 +709,23 @@ export const useGameStore = create<GameStore>()(
         }
 
         // Quest record itself
+        const isFullCompletion = status === 'completed';
         const isRecurring = quest.recurrence.type !== 'once';
-        const newQuestStreak = isRecurring ? quest.streak + 1 : quest.streak;
-        const updatedQuest: Quest = {
-          ...quest,
-          status: 'completed',
-          streak: newQuestStreak,
-          bestStreak: Math.max(quest.bestStreak, newQuestStreak),
-          lastCompletedAt: nowISO,
-          completedAt: nowISO,
-          updatedAt: nowISO,
-        };
+        const newQuestStreak = isFullCompletion && isRecurring ? quest.streak + 1 : quest.streak;
+        const updatedQuest: Quest = isFullCompletion
+          ? {
+              ...quest,
+              status: 'completed',
+              streak: newQuestStreak,
+              bestStreak: Math.max(quest.bestStreak, newQuestStreak),
+              lastCompletedAt: nowISO,
+              completedAt: nowISO,
+              updatedAt: nowISO,
+            }
+          : { ...quest, updatedAt: nowISO };
 
         events.push(
-          createEvent('QUEST_COMPLETED', `"${quest.title}" complete — +${gainedXp} XP, +${gainedGold} gold.`, {
+          createEvent(isFullCompletion ? 'QUEST_COMPLETED' : 'QUEST_ATTEMPTED', `"${quest.title}" ${isFullCompletion ? 'complete' : 'attempt recorded'} — +${gainedXp} XP, +${gainedGold} gold.`, {
             questId: quest.id,
             xp: gainedXp,
             gold: gainedGold,
@@ -670,11 +744,47 @@ export const useGameStore = create<GameStore>()(
             updatedAt: nowISO,
           },
           skillProgress: nextSkillProgress,
-          quests: state.quests.map((q) => (q.id === questId ? updatedQuest : q)),
+          quests: state.quests.map((q) => (q.id === quest.id ? updatedQuest : q)),
+          questAttempts: state.questAttempts.map((item) =>
+            item.id === attemptId
+              ? {
+                  ...item,
+                  status,
+                  actualDifficulty,
+                  reflection: createReflection(reflectionDraft, nowISO),
+                  finishedAt: nowISO,
+                  earnedGlobalXp: gainedXp,
+                  earnedGold: gainedGold,
+                  earnedSkillRewards: gainedSkills,
+                }
+              : item,
+          ),
           bosses: newBosses,
           events: [...state.events, ...events],
         });
 
+        return true;
+      },
+
+      skipQuestAttempt: (attemptId) => {
+        const state = get();
+        const attempt = state.questAttempts.find((item) => item.id === attemptId);
+        if (!attempt || attempt.status !== 'started') return false;
+        const now = new Date().toISOString();
+        set({
+          questAttempts: state.questAttempts.map((item) =>
+            item.id === attemptId ? { ...item, status: 'skipped', finishedAt: now } : item,
+          ),
+        });
+        return true;
+      },
+
+      updateAttemptReflection: (attemptId, reflectionDraft) => {
+        const state = get();
+        const attempt = state.questAttempts.find((item) => item.id === attemptId);
+        if (!attempt || attempt.status === 'started') return false;
+        const reflection = createReflection(reflectionDraft, new Date().toISOString());
+        set({ questAttempts: state.questAttempts.map((item) => (item.id === attemptId ? { ...item, reflection } : item)) });
         return true;
       },
 
@@ -687,7 +797,9 @@ export const useGameStore = create<GameStore>()(
       },
 
       deleteQuest: (questId) => {
-        set((state) => ({ quests: state.quests.filter((q) => q.id !== questId) }));
+        set((state) => state.questAttempts.some((attempt) => attempt.questId === questId && attempt.status === 'started')
+          ? state
+          : { quests: state.quests.filter((q) => q.id !== questId) });
       },
 
       addBoss: (draft) => {
@@ -847,13 +959,15 @@ export const useGameStore = create<GameStore>()(
     }),
     {
       name: 'life-rpg-storage',
-      version: 2,
+      version: 3,
+      storage: createJSONStorage(() => (typeof window === 'undefined' ? nonBrowserStorage : localStorage)),
       migrate: (persistedState, version) => migratePersistedState(persistedState, version) as PersistedGameState,
       skipHydration: true,
       partialize: (state) => ({
         character: state.character,
         skillProgress: state.skillProgress,
         quests: state.quests,
+        questAttempts: state.questAttempts,
         bosses: state.bosses,
         shopItems: state.shopItems,
         inventory: state.inventory,

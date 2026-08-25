@@ -89,6 +89,46 @@ export type QuestType = (typeof QUEST_TYPES)[number];
 export const QUEST_STATUSES = ['active', 'completed', 'failed', 'archived'] as const;
 export type QuestStatus = (typeof QUEST_STATUSES)[number];
 
+export const ACTIVITY_KINDS = ['practice', 'real_world'] as const;
+export type ActivityKind = (typeof ACTIVITY_KINDS)[number];
+
+export const QUEST_ATTEMPT_STATUSES = ['started', 'completed', 'partial', 'skipped'] as const;
+export type QuestAttemptStatus = (typeof QUEST_ATTEMPT_STATUSES)[number];
+
+/** Integer 1–10, validated at action boundaries. */
+export type PersonalDifficulty = number;
+
+export interface QuestReflection {
+  summary: string;
+  whatHappened: string;
+  whatWentWell: string;
+  whatWasHard: string;
+  whatLearned: string;
+  nextTime: string;
+  updatedAt: ISODateString;
+}
+
+export type QuestReflectionDraft = Omit<QuestReflection, 'updatedAt'>;
+
+export interface QuestAttempt {
+  id: UUID;
+  questId: UUID;
+  questTitleSnapshot: string;
+  activityKind: ActivityKind;
+  tagsSnapshot: string[];
+  skillRewardsSnapshot: SkillReward[];
+  anticipatedDifficulty: PersonalDifficulty;
+  startNote: string;
+  startedAt: ISODateString;
+  status: QuestAttemptStatus;
+  actualDifficulty: PersonalDifficulty | null;
+  reflection: QuestReflection | null;
+  finishedAt: ISODateString | null;
+  earnedGlobalXp: number;
+  earnedGold: number;
+  earnedSkillRewards: SkillReward[];
+}
+
 export const RECURRENCE_TYPES = ['once', 'daily', 'weekdays', 'weekly', 'custom'] as const;
 export type RecurrenceType = (typeof RECURRENCE_TYPES)[number];
 
@@ -110,6 +150,7 @@ export interface Quest {
   title: string;
   description: string;
   type: QuestType;
+  activityKind: ActivityKind;
   status: QuestStatus;
   difficulty: Difficulty;
   /** Base per-subskill XP awarded on completion — see file header, convention 4. */
@@ -144,6 +185,7 @@ export type QuestDraft = Pick<
   | 'title'
   | 'description'
   | 'type'
+  | 'activityKind'
   | 'difficulty'
   | 'skillRewards'
   | 'xpReward'
@@ -361,6 +403,7 @@ export interface Character {
 
 export const GAME_EVENT_TYPES = [
   'QUEST_COMPLETED',
+  'QUEST_ATTEMPTED',
   'LEVEL_UP',
   'SKILL_LEVEL_UP',
   'BOSS_DAMAGED',
