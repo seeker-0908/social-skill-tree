@@ -11,8 +11,8 @@
  *
  * CONVENTIONS
  * -----------
- * 1. XP is always a LIFETIME CUMULATIVE total (`Character.xp`,
- *    `StatProgress.xp`). `level` is DERIVED from xp via
+ * 1. XP is always a LIFETIME CUMULATIVE total (`Character.xp` and skill
+ *    progress). `level` is DERIVED from xp via
  *    `xpForLevel(N) = 100 * N ** 1.5` (implemented in `src/lib/game-config.ts`)
  *    and cached on the record so components don't invert the curve on every
  *    render. The store owns this invariant: any action that mutates `xp`
@@ -22,8 +22,8 @@
  *    Postgres `timestamptz` columns.
  * 3. IDs are client-generated UUID v4 strings (`crypto.randomUUID()`), so
  *    the app is fully playable offline before a row ever reaches Supabase.
- * 4. Reward fields on `Quest`/`Boss` (`xpReward`, `goldReward`,
- *    `statRewards`) are BASE amounts. The store multiplies them by the
+ * 4. Reward fields on `Quest`/`Boss` (`xpReward`, `goldReward`, and
+ *    `skillRewards`) are BASE amounts. The store multiplies them by the
  *    active `DifficultyConfig` at completion time — designers author one
  *    intuitive number, difficulty does the scaling.
  * ============================================================================
@@ -39,60 +39,7 @@ export type ISODateString = string;
 /** Client-generated UUID v4 string. */
 export type UUID = string;
 
-/* -------------------------------------------------------------------------- */
-/*  Attributes / Stats                                                        */
-/* -------------------------------------------------------------------------- */
-
-/** The five core attributes every quest, boss, and item can award XP toward. */
-export const STAT_KEYS = ['STR', 'INT', 'DEX', 'CHA', 'WIL'] as const;
-
-export type StatKey = (typeof STAT_KEYS)[number];
-
-/**
- * Static metadata describing a stat (label, flavor text, color, icon) — one
- * record per `StatKey`, seeded in `src/lib/game-config.ts`. Config data,
- * never persisted per-character.
- */
-export interface StatDefinition {
-  key: StatKey;
-  label: string;
-  shortLabel: string;
-  description: string;
-  /** Hex color used for the radar chart stroke/fill and stat badges. */
-  color: string;
-  /** `lucide-react` icon name, resolved by the UI layer. */
-  icon: string;
-}
-
-/** A character's live progress in a single stat. Persisted, mutable. */
-export interface StatProgress {
-  key: StatKey;
-  /** Lifetime cumulative XP earned in this stat. */
-  xp: number;
-  /** Cached level derived from `xp` — see file header, convention 1. */
-  level: number;
-}
-
-/** Full set of stat progress for a character — always all five keys present. */
-export type StatBlock = Record<StatKey, StatProgress>;
-
-/** Optional per-stat XP payout attached to a quest, boss, or shop item. */
-export type StatRewardMap = Partial<Record<StatKey, number>>;
-
-/**
- * Flavor archetype derived from a character's highest stat. Purely cosmetic
- * flair text — computed by a selector in `game-config.ts`, never persisted,
- * never drives game logic.
- */
-export const CHARACTER_ARCHETYPES = {
-  STR: 'Warrior',
-  INT: 'Scholar',
-  DEX: 'Virtuoso',
-  CHA: 'Diplomat',
-  WIL: 'Sentinel',
-} as const satisfies Record<StatKey, string>;
-
-export type CharacterArchetype = (typeof CHARACTER_ARCHETYPES)[StatKey];
+import type { SkillReward } from '@/types/skills';
 
 /* -------------------------------------------------------------------------- */
 /*  Leveling / XP                                                             */
@@ -155,8 +102,8 @@ export interface QuestRecurrence {
  * A single unit of work in the quest engine. Dailies reset on their
  * recurrence schedule (tracked via `lastCompletedAt` + `streak`); Main and
  * Side quests are one-shot unless a recurrence is explicitly set on them.
- * Focus sessions and habit tracking (WIL) are modeled as recurring Dailies
- * rather than a separate entity, keeping the engine to one concept.
+ * Repeated practice is modeled as recurring Dailies rather than a separate
+ * entity, keeping the engine to one concept.
  */
 export interface Quest {
   id: UUID;
@@ -165,8 +112,8 @@ export interface Quest {
   type: QuestType;
   status: QuestStatus;
   difficulty: Difficulty;
-  /** Base per-stat XP awarded on completion — see file header, convention 4. */
-  statRewards: StatRewardMap;
+  /** Base per-subskill XP awarded on completion — see file header, convention 4. */
+  skillRewards: SkillReward[];
   /** Base flat XP added to the character level on completion. */
   xpReward: number;
   /** Base gold awarded on completion. */
@@ -198,7 +145,7 @@ export type QuestDraft = Pick<
   | 'description'
   | 'type'
   | 'difficulty'
-  | 'statRewards'
+  | 'skillRewards'
   | 'xpReward'
   | 'goldReward'
   | 'icon'
@@ -240,8 +187,8 @@ export interface Boss {
   currentHp: number;
   status: BossStatus;
   difficulty: Difficulty;
-  /** Bonus stat XP awarded on defeat, on top of `xpReward`. */
-  statRewards: StatRewardMap;
+  /** Optional bonus subskill XP awarded on defeat, on top of `xpReward`. */
+  skillRewards: SkillReward[];
   xpReward: number;
   goldReward: number;
   /** Optional `ShopItem.id` granted to the inventory on defeat. */
@@ -265,7 +212,7 @@ export type BossDraft = Pick<
   | 'category'
   | 'maxHp'
   | 'difficulty'
-  | 'statRewards'
+  | 'skillRewards'
   | 'xpReward'
   | 'goldReward'
   | 'itemRewardId'
@@ -398,7 +345,6 @@ export interface Character {
   /** Cached level derived from `xp`. */
   level: number;
   gold: number;
-  stats: StatBlock;
   equippedTheme: ThemeId;
   equippedCosmetics: Partial<Record<CosmeticSlot, UUID>>;
   /** Consecutive days with at least one quest completed. */
@@ -416,7 +362,7 @@ export interface Character {
 export const GAME_EVENT_TYPES = [
   'QUEST_COMPLETED',
   'LEVEL_UP',
-  'STAT_LEVEL_UP',
+  'SKILL_LEVEL_UP',
   'BOSS_DAMAGED',
   'BOSS_DEFEATED',
   'BOSS_FAILED',
@@ -437,7 +383,7 @@ export interface GameEvent {
   id: UUID;
   type: GameEventType;
   message: string;
-  /** Loosely-typed extra context, e.g. `{ statKey: 'STR', newLevel: 4 }`. */
+  /** Loosely-typed extra context, e.g. `{ subskillId: '...', newLevel: 4 }`. */
   payload?: Record<string, unknown>;
   createdAt: ISODateString;
 }

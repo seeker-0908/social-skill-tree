@@ -23,7 +23,6 @@ import { useEffect, useMemo } from 'react';
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 
-import { STAT_KEYS } from '@/types/game';
 import type {
   Boss,
   BossDraft,
@@ -38,21 +37,26 @@ import type {
   QuestRecurrence,
   QuestStatus,
   ShopItem,
-  StatBlock,
   ThemeId,
   UUID,
-} from '@/types/game';
+} from '../types/game';
+import type { SkillProgressMap, SubskillId } from '../types/skills';
 
 import {
-  STAT_DEFINITIONS,
   STREAK_MILESTONES,
   THEME_DEFINITIONS,
   applyDifficultyToGold,
-  applyDifficultyToStatRewards,
   applyDifficultyToXp,
   createNewCharacter,
   getLevelProgress,
-} from '@/lib/game-config';
+} from '../lib/game-config';
+import {
+  addSkillRewards,
+  applyDifficultyToSkillRewards,
+  getSubskillById,
+  getSubskillXp,
+} from '../lib/skill-config';
+import { migratePersistedState } from '../lib/persistence-migration';
 
 /* -------------------------------------------------------------------------- */
 /*  Date helpers (local-time, "did I do this today" comparisons)             */
@@ -168,7 +172,7 @@ function createSeedBoss(): Boss {
     currentHp: 500,
     status: 'active',
     difficulty: 'hard',
-    statRewards: { INT: 100 },
+    skillRewards: [],
     xpReward: 300,
     goldReward: 200,
     itemRewardId: null,
@@ -191,16 +195,19 @@ function createSeedQuests(bossId: UUID): Quest[] {
   return [
     {
       id: crypto.randomUUID(),
-      title: 'Hit the Gym',
-      description: 'Any structured workout counts — lift, run, or roll on the mats.',
+      title: 'Start a conversation with someone',
+      description: 'Take the first step and open a real conversation.',
       type: 'daily',
       status: 'active',
       difficulty: 'medium',
-      statRewards: { STR: 15, WIL: 5 },
+      skillRewards: [
+        { subskillId: 'communication.conversation.initiation', xp: 15 },
+        { subskillId: 'agency.initiative.starting-interactions', xp: 5 },
+      ],
       xpReward: 20,
       goldReward: 10,
-      icon: 'Dumbbell',
-      tags: ['fitness'],
+      icon: 'MessageCircle',
+      tags: ['conversation'],
       recurrence: { type: 'daily' },
       streak: 0,
       bestStreak: 0,
@@ -214,16 +221,19 @@ function createSeedQuests(bossId: UUID): Quest[] {
     },
     {
       id: crypto.randomUUID(),
-      title: 'Morning Code Kata',
-      description: '30 minutes on a coding kata, side project, or course module.',
+      title: 'Explain an idea for five minutes',
+      description: 'Practice making one idea clear and easy to follow.',
       type: 'daily',
       status: 'active',
       difficulty: 'medium',
-      statRewards: { INT: 15, WIL: 5 },
+      skillRewards: [
+        { subskillId: 'communication.speaking.clarity', xp: 15 },
+        { subskillId: 'communication.speaking.flow', xp: 5 },
+      ],
       xpReward: 20,
       goldReward: 10,
-      icon: 'Code2',
-      tags: ['coding'],
+      icon: 'MessageSquare',
+      tags: ['speaking'],
       recurrence: { type: 'daily' },
       streak: 0,
       bestStreak: 0,
@@ -237,16 +247,16 @@ function createSeedQuests(bossId: UUID): Quest[] {
     },
     {
       id: crypto.randomUUID(),
-      title: 'Practice Guitar',
-      description: '20 minutes of scales, a song, or ear training.',
+      title: 'Ask a follow-up question',
+      description: 'Listen for something you genuinely want to understand better.',
       type: 'daily',
       status: 'active',
       difficulty: 'easy',
-      statRewards: { DEX: 12 },
+      skillRewards: [{ subskillId: 'communication.conversation.follow-up-questions', xp: 12 }],
       xpReward: 15,
       goldReward: 8,
-      icon: 'Guitar',
-      tags: ['music'],
+      icon: 'MessagesSquare',
+      tags: ['conversation', 'listening'],
       recurrence: { type: 'daily' },
       streak: 0,
       bestStreak: 0,
@@ -260,16 +270,16 @@ function createSeedQuests(bossId: UUID): Quest[] {
     },
     {
       id: crypto.randomUUID(),
-      title: '25-Minute Focus Session',
-      description: 'One uninterrupted Pomodoro on your most important task.',
+      title: 'Express one preference',
+      description: 'Share what you would prefer in a low-stakes decision.',
       type: 'daily',
       status: 'active',
       difficulty: 'easy',
-      statRewards: { WIL: 15 },
+      skillRewards: [{ subskillId: 'communication.assertiveness.preferences', xp: 15 }],
       xpReward: 15,
       goldReward: 8,
-      icon: 'Timer',
-      tags: ['focus'],
+      icon: 'Shield',
+      tags: ['assertiveness'],
       recurrence: { type: 'daily' },
       streak: 0,
       bestStreak: 0,
@@ -283,16 +293,16 @@ function createSeedQuests(bossId: UUID): Quest[] {
     },
     {
       id: crypto.randomUUID(),
-      title: 'One Real Conversation',
-      description: 'A real check-in with a friend, colleague, or stranger — not a text.',
+      title: 'Join a group conversation',
+      description: 'Join briefly; staying for a long time is not required.',
       type: 'daily',
       status: 'active',
       difficulty: 'trivial',
-      statRewards: { CHA: 10 },
+      skillRewards: [{ subskillId: 'social-navigation.group-participation.joining', xp: 10 }],
       xpReward: 10,
       goldReward: 5,
       icon: 'MessageCircle',
-      tags: ['social'],
+      tags: ['group'],
       recurrence: { type: 'weekdays' },
       streak: 0,
       bestStreak: 0,
@@ -306,16 +316,19 @@ function createSeedQuests(bossId: UUID): Quest[] {
     },
     {
       id: crypto.randomUUID(),
-      title: 'Ship the Life RPG Repo',
-      description: 'Polish this project until it is portfolio-ready and push it public.',
+      title: 'Attend an activity alone',
+      description: 'Choose an activity and arrive independently; the outcome does not affect completion.',
       type: 'main',
       status: 'active',
       difficulty: 'hard',
-      statRewards: { INT: 60, DEX: 20 },
+      skillRewards: [
+        { subskillId: 'agency.independence.trying-activities', xp: 60 },
+        { subskillId: 'agency.initiative.making-plans', xp: 20 },
+      ],
       xpReward: 150,
       goldReward: 100,
-      icon: 'Rocket',
-      tags: ['portfolio', 'coding'],
+      icon: 'Compass',
+      tags: ['independence', 'initiative'],
       recurrence: { type: 'once' },
       streak: 0,
       bestStreak: 0,
@@ -329,16 +342,16 @@ function createSeedQuests(bossId: UUID): Quest[] {
     },
     {
       id: crypto.randomUUID(),
-      title: 'Learn 10 New Words',
-      description: 'Add ten new vocabulary words in the language you are studying.',
+      title: 'Recover from an awkward moment',
+      description: 'Notice the discomfort, give yourself room, and continue with your day.',
       type: 'side',
       status: 'active',
       difficulty: 'easy',
-      statRewards: { INT: 10 },
+      skillRewards: [{ subskillId: 'agency.resilience.recovery', xp: 10 }],
       xpReward: 12,
       goldReward: 8,
-      icon: 'Languages',
-      tags: ['learning'],
+      icon: 'RefreshCw',
+      tags: ['resilience'],
       recurrence: { type: 'once' },
       streak: 0,
       bestStreak: 0,
@@ -473,6 +486,7 @@ function createSeedShopItems(): ShopItem[] {
 
 export interface GameState {
   character: Character;
+  skillProgress: SkillProgressMap;
   quests: Quest[];
   bosses: Boss[];
   shopItems: ShopItem[];
@@ -486,6 +500,7 @@ export interface GameState {
 export interface GameActions {
   addQuest: (draft: QuestDraft) => void;
   completeQuest: (questId: UUID) => boolean;
+  addSkillXp: (subskillId: SubskillId, amount: number) => boolean;
   deleteQuest: (questId: UUID) => void;
   addBoss: (draft: BossDraft) => void;
   purchaseItem: (itemId: UUID) => boolean;
@@ -502,11 +517,13 @@ export interface GameActions {
 }
 
 export type GameStore = GameState & GameActions;
+type PersistedGameState = Pick<GameState, 'character' | 'skillProgress' | 'quests' | 'bosses' | 'shopItems' | 'inventory' | 'purchaseHistory' | 'unlockedThemes'>;
 
 function createInitialState(): GameState {
   const boss = createSeedBoss();
   return {
     character: createNewCharacter('Adventurer'),
+    skillProgress: {},
     quests: createSeedQuests(boss.id),
     bosses: [boss],
     shopItems: createSeedShopItems(),
@@ -554,7 +571,9 @@ export const useGameStore = create<GameStore>()(
 
         const gainedXp = applyDifficultyToXp(quest.xpReward, quest.difficulty);
         const gainedGold = applyDifficultyToGold(quest.goldReward, quest.difficulty);
-        const gainedStats = applyDifficultyToStatRewards(quest.statRewards, quest.difficulty);
+        const gainedSkills = applyDifficultyToSkillRewards(quest.skillRewards, quest.difficulty);
+        const nextSkillProgress = addSkillRewards(state.skillProgress, gainedSkills);
+        if (!nextSkillProgress) return false;
 
         const events: GameEvent[] = [];
 
@@ -566,20 +585,17 @@ export const useGameStore = create<GameStore>()(
           events.push(createEvent('LEVEL_UP', `Level up! You reached level ${newLevel}.`, { newLevel }));
         }
 
-        // Stat XP / level
-        const newStats: StatBlock = { ...state.character.stats };
-        for (const key of STAT_KEYS) {
-          const gain = gainedStats[key];
-          if (!gain) continue;
-          const prevStat = newStats[key];
-          const newStatXp = prevStat.xp + gain;
-          const { level: newStatLevel } = getLevelProgress(newStatXp);
-          newStats[key] = { key, xp: newStatXp, level: newStatLevel };
-          if (newStatLevel > prevStat.level) {
+        // Subskill XP / derived level
+        for (const reward of gainedSkills) {
+          const definition = getSubskillById(reward.subskillId);
+          if (!definition || reward.xp <= 0) continue;
+          const previousLevel = getLevelProgress(getSubskillXp(state.skillProgress, reward.subskillId)).level;
+          const currentLevel = getLevelProgress(getSubskillXp(nextSkillProgress, reward.subskillId)).level;
+          if (currentLevel > previousLevel) {
             events.push(
-              createEvent('STAT_LEVEL_UP', `${STAT_DEFINITIONS[key].label} reached level ${newStatLevel}!`, {
-                statKey: key,
-                newLevel: newStatLevel,
+              createEvent('SKILL_LEVEL_UP', `${definition.name} reached level ${currentLevel}!`, {
+                subskillId: reward.subskillId,
+                newLevel: currentLevel,
               }),
             );
           }
@@ -648,17 +664,25 @@ export const useGameStore = create<GameStore>()(
             xp: newCharXp,
             level: newLevel,
             gold: state.character.gold + gainedGold,
-            stats: newStats,
             currentStreak: newCurrentStreak,
             bestStreak: newBestStreak,
             lastActiveDate: nowISO,
             updatedAt: nowISO,
           },
+          skillProgress: nextSkillProgress,
           quests: state.quests.map((q) => (q.id === questId ? updatedQuest : q)),
           bosses: newBosses,
           events: [...state.events, ...events],
         });
 
+        return true;
+      },
+
+      addSkillXp: (subskillId, amount) => {
+        const state = get();
+        const next = addSkillRewards(state.skillProgress, [{ subskillId, xp: amount }]);
+        if (!next) return false;
+        set({ skillProgress: next });
         return true;
       },
 
@@ -823,10 +847,12 @@ export const useGameStore = create<GameStore>()(
     }),
     {
       name: 'life-rpg-storage',
-      version: 1,
+      version: 2,
+      migrate: (persistedState, version) => migratePersistedState(persistedState, version) as PersistedGameState,
       skipHydration: true,
       partialize: (state) => ({
         character: state.character,
+        skillProgress: state.skillProgress,
         quests: state.quests,
         bosses: state.bosses,
         shopItems: state.shopItems,

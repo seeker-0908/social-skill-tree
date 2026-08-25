@@ -1,0 +1,54 @@
+import type { SkillProgressMap } from '../types/skills';
+import { getSubskillById } from './skill-config';
+
+export type UnknownRecord = Record<string, unknown>;
+
+function isRecord(value: unknown): value is UnknownRecord {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function normalizeSkillRewards(value: unknown) {
+  if (!Array.isArray(value)) return [];
+  return value.filter((reward): reward is { subskillId: string; xp: number } =>
+    isRecord(reward) &&
+    typeof reward.subskillId === 'string' &&
+    getSubskillById(reward.subskillId) !== undefined &&
+    typeof reward.xp === 'number' &&
+    Number.isFinite(reward.xp) &&
+    reward.xp >= 0,
+  );
+}
+
+/** Defensive v1→v2 migration. Legacy Stat XP is intentionally not translated. */
+export function migratePersistedState(persistedState: unknown, _version: number): UnknownRecord {
+  if (!isRecord(persistedState)) return { skillProgress: {} };
+
+  const migrated: UnknownRecord = { ...persistedState, skillProgress: {} };
+  if (isRecord(persistedState.character)) {
+    const { stats: _legacyStats, ...character } = persistedState.character;
+    migrated.character = character;
+  }
+  if (Array.isArray(persistedState.quests)) {
+    migrated.quests = persistedState.quests.map((value) => {
+      if (!isRecord(value)) return value;
+      const { statRewards: _legacyRewards, ...quest } = value;
+      return { ...quest, skillRewards: normalizeSkillRewards(value.skillRewards) };
+    });
+  }
+  if (Array.isArray(persistedState.bosses)) {
+    migrated.bosses = persistedState.bosses.map((value) => {
+      if (!isRecord(value)) return value;
+      const { statRewards: _legacyRewards, ...boss } = value;
+      return { ...boss, skillRewards: normalizeSkillRewards(value.skillRewards) };
+    });
+  }
+  if (isRecord(persistedState.skillProgress)) {
+    const progress: SkillProgressMap = {};
+    for (const [subskillId, value] of Object.entries(persistedState.skillProgress)) {
+      if (!getSubskillById(subskillId) || !isRecord(value) || typeof value.xp !== 'number' || !Number.isFinite(value.xp)) continue;
+      progress[subskillId] = { subskillId, xp: Math.max(0, Math.floor(value.xp)) };
+    }
+    migrated.skillProgress = progress;
+  }
+  return migrated;
+}

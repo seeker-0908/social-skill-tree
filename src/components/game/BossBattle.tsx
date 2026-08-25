@@ -18,8 +18,9 @@ import confetti from 'canvas-confetti';
 import { Plus, Skull, Swords, Trophy, X } from 'lucide-react';
 
 import { DIFFICULTY_LEVELS } from '@/types/game';
-import type { Boss, Difficulty, StatKey } from '@/types/game';
-import { DIFFICULTY_CONFIGS, STAT_DEFINITIONS } from '@/lib/game-config';
+import type { Boss, Difficulty } from '@/types/game';
+import { DIFFICULTY_CONFIGS } from '@/lib/game-config';
+import { getSkillPath } from '@/lib/skill-config';
 import { useGameEvents, useGameStore, useStoreHydration } from '@/store/useGameStore';
 import { useSound } from '@/hooks/useSound';
 
@@ -110,7 +111,7 @@ export default function BossBattle() {
       category: category.trim() || 'General',
       maxHp,
       difficulty,
-      statRewards: {},
+      skillRewards: [],
       xpReward: Math.round(maxHp * 0.6),
       goldReward: Math.round(maxHp * 0.4),
       itemRewardId: null,
@@ -316,7 +317,6 @@ function BossCard({
   const diffConfig = DIFFICULTY_CONFIGS[boss.difficulty];
   const daysLeft = Math.ceil((new Date(boss.deadline).getTime() - Date.now()) / 86_400_000);
   const activePhase = [...boss.phases].sort((a, b) => b.thresholdPercent - a.thresholdPercent).find((p) => hpPercent <= p.thresholdPercent);
-  const statEntries = Object.entries(boss.statRewards) as [StatKey, number][];
 
   return (
     <div className="relative overflow-hidden rounded-xl border p-4" style={{ borderColor: RULE, backgroundColor: INK_BG }}>
@@ -397,15 +397,10 @@ function BossCard({
       )}
 
       <div className="mt-3 flex flex-wrap gap-1.5">
-        {statEntries.map(([key, amount]) => (
-          <span
-            key={key}
-            className="rounded-full px-2 py-0.5 text-[10px] font-semibold"
-            style={{ color: STAT_DEFINITIONS[key].color, backgroundColor: `${STAT_DEFINITIONS[key].color}1a` }}
-          >
-            +{amount} {key}
-          </span>
-        ))}
+        {boss.skillRewards.map((reward) => {
+          const path = getSkillPath(reward.subskillId);
+          return path ? <span key={reward.subskillId} className="rounded-full px-2 py-0.5 text-[10px] font-semibold" style={{ color: path.domain.color, backgroundColor: `${path.domain.color}1a` }}>+{reward.xp} {path.subskill.name}</span> : null;
+        })}
         <span className="rounded-full px-2 py-0.5 text-[10px] font-semibold" style={{ color: GOLD, backgroundColor: `${GOLD}1a` }}>
           +{boss.xpReward} XP on defeat
         </span>

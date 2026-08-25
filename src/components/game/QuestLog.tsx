@@ -17,9 +17,11 @@ import { AnimatePresence, motion } from 'framer-motion';
 import confetti from 'canvas-confetti';
 import { Check, Flame, Plus, X } from 'lucide-react';
 
-import { DIFFICULTY_LEVELS, QUEST_TYPES, STAT_KEYS } from '@/types/game';
-import type { Difficulty, Quest, QuestType, StatKey } from '@/types/game';
-import { DIFFICULTY_CONFIGS, STAT_DEFINITIONS, applyDifficultyToXp } from '@/lib/game-config';
+import { DIFFICULTY_LEVELS, QUEST_TYPES } from '@/types/game';
+import type { Difficulty, Quest, QuestType } from '@/types/game';
+import type { SubskillId } from '@/types/skills';
+import { DIFFICULTY_CONFIGS, applyDifficultyToXp } from '@/lib/game-config';
+import { DOMAINS, SUBSKILLS, getSkillPath } from '@/lib/skill-config';
 import { useActiveQuests, useCompletedQuests, useGameStore, useStoreHydration } from '@/store/useGameStore';
 import { useSound } from '@/hooks/useSound';
 import { resolveIcon } from '@/lib/icons';
@@ -35,12 +37,12 @@ const GOLD = '#D4A343';
 const QUEST_TYPE_LABELS: Record<QuestType, string> = { daily: 'Daily', main: 'Main', side: 'Side' };
 const TYPE_ICON: Record<QuestType, string> = { daily: 'Flame', main: 'Swords', side: 'BookOpen' };
 
-const DIFFICULTY_PRESETS: Record<Difficulty, { xp: number; gold: number; statAmount: number }> = {
-  trivial: { xp: 8, gold: 4, statAmount: 8 },
-  easy: { xp: 15, gold: 8, statAmount: 12 },
-  medium: { xp: 25, gold: 14, statAmount: 18 },
-  hard: { xp: 40, gold: 22, statAmount: 28 },
-  epic: { xp: 65, gold: 35, statAmount: 40 },
+const DIFFICULTY_PRESETS: Record<Difficulty, { xp: number; gold: number; skillXp: number }> = {
+  trivial: { xp: 8, gold: 4, skillXp: 8 },
+  easy: { xp: 15, gold: 8, skillXp: 12 },
+  medium: { xp: 25, gold: 14, skillXp: 18 },
+  hard: { xp: 40, gold: 22, skillXp: 28 },
+  epic: { xp: 65, gold: 35, skillXp: 40 },
 };
 
 export default function QuestLog() {
@@ -58,7 +60,7 @@ export default function QuestLog() {
   const [description, setDescription] = useState('');
   const [type, setType] = useState<QuestType>('daily');
   const [difficulty, setDifficulty] = useState<Difficulty>('easy');
-  const [statKey, setStatKey] = useState<StatKey>('WIL');
+  const [subskillId, setSubskillId] = useState<SubskillId>('communication.conversation.initiation');
 
   const filteredActive = useMemo(
     () => (filter === 'all' ? activeQuests : activeQuests.filter((q) => q.type === filter)),
@@ -76,8 +78,8 @@ export default function QuestLog() {
       play('error');
       return;
     }
-    const primaryStat = Object.keys(quest.statRewards)[0] as StatKey | undefined;
-    const accent = primaryStat ? STAT_DEFINITIONS[primaryStat].color : GOLD;
+    const path = quest.skillRewards[0] ? getSkillPath(quest.skillRewards[0].subskillId) : null;
+    const accent = path ? path.domain.color : GOLD;
     play('questComplete');
     confetti({ particleCount: 45, spread: 50, startVelocity: 28, origin, colors: [accent, GOLD, TEXT] });
   };
@@ -92,7 +94,7 @@ export default function QuestLog() {
       description: description.trim(),
       type,
       difficulty,
-      statRewards: { [statKey]: preset.statAmount },
+      skillRewards: [{ subskillId, xp: preset.skillXp }],
       xpReward: preset.xp,
       goldReward: preset.gold,
       icon: TYPE_ICON[type],
@@ -169,28 +171,22 @@ export default function QuestLog() {
                   />
                 </FormGroup>
               </div>
-              <FormGroup label="Primary Stat">
-                <div className="flex flex-wrap gap-2">
-                  {STAT_KEYS.map((key) => {
-                    const def = STAT_DEFINITIONS[key];
-                    const active = statKey === key;
-                    return (
-                      <button
-                        type="button"
-                        key={key}
-                        onClick={() => setStatKey(key)}
-                        className="rounded-full border px-3 py-1 text-xs font-semibold transition"
-                        style={{
-                          borderColor: active ? def.color : RULE,
-                          color: active ? def.color : MUTED,
-                          backgroundColor: active ? `${def.color}1a` : 'transparent',
-                        }}
-                      >
-                        {def.shortLabel}
-                      </button>
-                    );
-                  })}
-                </div>
+              <FormGroup label="Practice Skill">
+                <select
+                  value={subskillId}
+                  onChange={(event) => setSubskillId(event.target.value)}
+                  className="w-full rounded-md border px-3 py-2 text-sm outline-none"
+                  style={{ borderColor: RULE, backgroundColor: PANEL_BG, color: TEXT }}
+                >
+                  {DOMAINS.map((domain) => (
+                    <optgroup key={domain.id} label={domain.name}>
+                      {SUBSKILLS.filter((item) => getSkillPath(item.id)?.domain.id === domain.id).map((item) => {
+                        const path = getSkillPath(item.id);
+                        return <option key={item.id} value={item.id}>{path?.skill.name} — {item.name}</option>;
+                      })}
+                    </optgroup>
+                  ))}
+                </select>
               </FormGroup>
               <div className="flex items-center justify-between pt-1">
                 <span className="font-mono text-xs" style={{ color: MUTED }}>
@@ -285,7 +281,6 @@ function QuestRow({
 }) {
   const Icon = resolveIcon(quest.icon);
   const diffConfig = DIFFICULTY_CONFIGS[quest.difficulty];
-  const statEntries = Object.entries(quest.statRewards) as [StatKey, number][];
   const displayXp = applyDifficultyToXp(quest.xpReward, quest.difficulty);
 
   return (
@@ -329,15 +324,19 @@ function QuestRow({
           >
             {diffConfig.label}
           </span>
-          {statEntries.map(([key, amount]) => (
-            <span
-              key={key}
-              className="rounded-full px-2 py-0.5 text-[10px] font-semibold"
-              style={{ color: STAT_DEFINITIONS[key].color, backgroundColor: `${STAT_DEFINITIONS[key].color}1a` }}
-            >
-              +{amount} {key}
-            </span>
-          ))}
+          {quest.skillRewards.map((reward) => {
+            const path = getSkillPath(reward.subskillId);
+            if (!path) return null;
+            return (
+              <span
+                key={reward.subskillId}
+                className="rounded-full px-2 py-0.5 text-[10px] font-semibold"
+                style={{ color: path.domain.color, backgroundColor: `${path.domain.color}1a` }}
+              >
+                +{reward.xp} {path.subskill.name}
+              </span>
+            );
+          })}
         </div>
       </div>
 

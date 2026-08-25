@@ -17,15 +17,22 @@ import {
   Plus,
   Trash2,
   AlertCircle,
+  BookOpen,
+  Compass,
+  MessageCircle,
+  MessageSquare,
+  MessagesSquare,
+  RefreshCw,
   type LucideIcon,
 } from 'lucide-react';
 
 const ICON_MAP: Record<string, LucideIcon> = {
-  STR: Dumbbell,
-  INT: Brain,
-  DEX: Zap,
-  CHA: Users,
-  WIL: Flame,
+  BookOpen,
+  Compass,
+  MessageCircle,
+  MessageSquare,
+  MessagesSquare,
+  RefreshCw,
   dumbbell: Dumbbell,
   brain: Brain,
   zap: Zap,
@@ -49,5 +56,5 @@ const ICON_MAP: Record<string, LucideIcon> = {
  * Resolves a string icon name to a Lucide React component with a fallback.
  */
 export function resolveIcon(name: string): LucideIcon {
-  return ICON_MAP[name] || ICON_MAP[name.toUpperCase()] || AlertCircle;
+  return ICON_MAP[name] || ICON_MAP[name.toLowerCase()] || AlertCircle;
 }

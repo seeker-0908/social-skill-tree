@@ -3,27 +3,21 @@
  * LIFE RPG — GAME CONFIGURATION & RULES ENGINE
  * ============================================================================
  * Every tunable number in the game lives here: the XP curve, difficulty
- * multipliers, stat/theme metadata, and streak milestones. `useGameStore.ts`
+ * multipliers, theme metadata, and streak milestones. `useGameStore.ts`
  * imports these to compute rewards; nothing in this file touches React,
  * Zustand, or Supabase, so it can be unit-tested in complete isolation.
  * ============================================================================
  */
 
-import { CHARACTER_ARCHETYPES, STAT_KEYS } from '@/types/game';
 import type {
   Character,
-  CharacterArchetype,
   Difficulty,
   DifficultyConfig,
   ItemRarity,
   LevelProgress,
-  StatBlock,
-  StatDefinition,
-  StatKey,
-  StatRewardMap,
   ThemeDefinition,
   ThemeId,
-} from '@/types/game';
+} from '../types/game';
 
 /* -------------------------------------------------------------------------- */
 /*  XP Curve                                                                  */
@@ -88,89 +82,6 @@ export function applyDifficultyToXp(baseXp: number, difficulty: Difficulty): num
 /** Applies a difficulty's gold multiplier to a base reward, e.g. a quest's `goldReward`. */
 export function applyDifficultyToGold(baseGold: number, difficulty: Difficulty): number {
   return Math.round(baseGold * DIFFICULTY_CONFIGS[difficulty].goldMultiplier);
-}
-
-/** Applies a difficulty's XP multiplier across every stat in a `StatRewardMap`. */
-export function applyDifficultyToStatRewards(rewards: StatRewardMap, difficulty: Difficulty): StatRewardMap {
-  const multiplier = DIFFICULTY_CONFIGS[difficulty].xpMultiplier;
-  const scaled: StatRewardMap = {};
-  for (const key of STAT_KEYS) {
-    const value = rewards[key];
-    if (value !== undefined) {
-      scaled[key] = Math.round(value * multiplier);
-    }
-  }
-  return scaled;
-}
-
-/* -------------------------------------------------------------------------- */
-/*  Stats                                                                     */
-/* -------------------------------------------------------------------------- */
-
-export const STAT_DEFINITIONS: Record<StatKey, StatDefinition> = {
-  STR: {
-    key: 'STR',
-    label: 'Strength',
-    shortLabel: 'STR',
-    description: 'Fitness, endurance, combat sports, and physical habits.',
-    color: '#ef4444',
-    icon: 'Dumbbell',
-  },
-  INT: {
-    key: 'INT',
-    label: 'Intelligence',
-    shortLabel: 'INT',
-    description: 'Academics, STEM/engineering study, coding, and languages.',
-    color: '#3b82f6',
-    icon: 'Brain',
-  },
-  DEX: {
-    key: 'DEX',
-    label: 'Dexterity',
-    shortLabel: 'DEX',
-    description: 'Musical instruments, video editing, and fine crafts.',
-    color: '#22c55e',
-    icon: 'Music',
-  },
-  CHA: {
-    key: 'CHA',
-    label: 'Charisma',
-    shortLabel: 'CHA',
-    description: 'Social skills, public speaking, and leadership.',
-    color: '#f59e0b',
-    icon: 'Sparkles',
-  },
-  WIL: {
-    key: 'WIL',
-    label: 'Willpower',
-    shortLabel: 'WIL',
-    description: 'Streak tracking, focus sessions, and daily habit consistency.',
-    color: '#a855f7',
-    icon: 'Flame',
-  },
-};
-
-export function createDefaultStats(): StatBlock {
-  return STAT_KEYS.reduce((acc, key) => {
-    acc[key] = { key, xp: 0, level: 1 };
-    return acc;
-  }, {} as StatBlock);
-}
-
-/** Highest-leveled stat rendered as flavor text on the character sheet. */
-export function getCharacterArchetype(stats: StatBlock): CharacterArchetype {
-  let topKey: StatKey = 'STR';
-  let topLevel = -Infinity;
-  let topXp = -Infinity;
-  for (const key of STAT_KEYS) {
-    const stat = stats[key];
-    if (stat.level > topLevel || (stat.level === topLevel && stat.xp > topXp)) {
-      topKey = key;
-      topLevel = stat.level;
-      topXp = stat.xp;
-    }
-  }
-  return CHARACTER_ARCHETYPES[topKey];
 }
 
 /* -------------------------------------------------------------------------- */
@@ -254,7 +165,6 @@ export function createNewCharacter(name: string): Character {
     xp: 0,
     level: 1,
     gold: 50,
-    stats: createDefaultStats(),
     equippedTheme: 'classic',
     equippedCosmetics: {},
     currentStreak: 0,
