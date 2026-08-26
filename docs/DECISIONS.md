@@ -71,3 +71,27 @@
 **Decision:** A skipped attempt remains in history but changes no XP, gold, streak, recurrence, or Boss state.
 
 **Reason:** Recording a changed decision is useful; punishing it would encourage false completion records.
+
+## ADR-013 — Milestone definitions and completion are separate
+
+**Decision:** Stable `MilestoneDefinition` configuration is separate from player-owned `MilestoneProgress`. Incomplete values are derived; only one-time completion is persisted.
+
+**Reason:** Definitions can evolve without duplicating progress counters, while a persisted completion record provides a clear idempotency boundary for rewards.
+
+## ADR-014 — Milestones use controllable, deterministic evidence
+
+**Decision:** Phase 4 conditions are limited to understandable attempt counts, derived hierarchy levels, and streaks. Attempt filters may reference activity kind or configured hierarchy nodes.
+
+**Reason:** These inputs are local, testable, and based on action or capability evidence. Social approval and human-worth proxies remain outside the model.
+
+## ADR-015 — The tree does not lock capabilities
+
+**Decision:** Node states describe progress, relevant Quests, nearby/completed Milestones, and recent level-ups. There is no locked state without a real prerequisite model.
+
+**Reason:** Arbitrary gates would prevent practice and conflict with the product's agency principle.
+
+## ADR-016 — The hierarchy uses lightweight native layout
+
+**Decision:** The Skill Tree uses catalog-driven React, CSS grid, and CSS connectors with the existing animation library. No graph visualization dependency is added.
+
+**Reason:** The hierarchy has a known three-level shape and needs responsive exploration, not graph editing or force-directed layout machinery.

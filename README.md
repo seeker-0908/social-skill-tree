@@ -42,7 +42,8 @@ It runs entirely offline on versioned `localStorage`. The checked-in Supabase sc
 
 | System | What it does |
 |---|---|
-| **Skill Hierarchy** | Configurable Domain → Skill → Subskill definitions with stable IDs and player progress stored separately. |
+| **Skill Tree** | A configurable, connected Domain → Skill → Subskill progression map with keyboard-selectable nodes, detail views, and responsive layout. |
+| **Milestones** | Stable action- and capability-based goals with deterministic one-time completion, modest rewards, badges, and local persistence. |
 | **XP & Progression** | Non-linear leveling: `XP to clear level N = 100 × N^1.5`. Subskill XP is cumulative; parent progress is derived. |
 | **Quest Engine** | Practice and Real-world activities with anticipated/actual difficulty, completed/partial/skipped attempts, deterministic bounded rewards, editable reflections, and persisted history. |
 | **Boss Battles** | Long-term goals as multi-day encounters with an HP bar, narrative phase thresholds, and a deadline. Linked quests chip away at HP on completion. |

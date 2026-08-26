@@ -14,13 +14,13 @@ The original upstream verification defects and their later stabilization status 
 
 **Complete.** Practice and Real-world Quests now create separate attempt history, capture anticipated and actual personal difficulty, support completed/partial/skipped outcomes, award bounded deterministic rewards for genuine effort, and store optional editable reflections without penalizing outcomes outside the user's control.
 
-## Phase 4 — Adaptive quest progression and coaching foundation
+## Phase 4 — Skill Tree experience and Milestones
 
-Use attempt history to provide transparent, deterministic Quest suggestions, pacing, and next-step guidance. Add navigable skill-tree progression where it improves choosing and understanding those activities. Recommendations must be explainable and work without AI.
+**Complete.** The configured hierarchy is now visually explorable through connected Domain, Skill, and Subskill nodes with progress states and detailed activity context. Stable deterministic Milestones evaluate controllable actions and derived levels, award modest idempotent rewards, persist through schema version 4, and surface on Home and Skill Tree screens.
 
 ## Phase 5 — Adaptive AI coaching
 
-Add optional, separable coaching language on top of the deterministic recommendation layer. AI must not control progression or become a dependency of the core engine.
+Build an optional Adaptive AI Coach on top of deterministic progression and history. AI may explain or suggest, but must not control XP, Milestone completion, or access private data without explicit boundaries and consent.
 
 ## Phase 6 — Speaking Coach
 

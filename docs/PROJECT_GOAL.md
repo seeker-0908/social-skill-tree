@@ -17,4 +17,4 @@ The eventual product may include:
 - Speaking practice, transcription, and analysis
 - Long-term progress insights
 
-The current application implements the local-first Domain → Skill → Subskill progression foundation plus Practice and Real-world Quest attempts, anticipated and actual personal difficulty, completed/partial/skipped outcomes, bounded effort-based rewards, history, and optional reflections. Adaptive recommendations, polished tree navigation, AI, speaking analysis, authentication, and cloud synchronization remain later phases.
+The current application implements the local-first Domain → Skill → Subskill progression foundation, Practice and Real-world Quest attempts, personal difficulty and reflection history, a navigable visual Skill Tree, and deterministic action-based Milestones with idempotent rewards. Adaptive AI coaching, speaking analysis, authentication, and cloud synchronization remain later phases.
