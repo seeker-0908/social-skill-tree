@@ -17,6 +17,7 @@ import { Home as HomeIcon, Network, ScrollText, ShoppingBag, Swords } from 'luci
 
 import ProgressHome from '@/components/game/ProgressHome';
 import SkillTree from '@/components/game/SkillTree';
+import ProgressEventToast from '@/components/game/ProgressEventToast';
 import QuestLog from '@/components/game/QuestLog';
 import BossBattle from '@/components/game/BossBattle';
 import RewardShop from '@/components/game/RewardShop';
@@ -43,6 +44,7 @@ export default function Home() {
   return (
     <main className="min-h-screen px-4 py-10 sm:px-6">
       <div className="mx-auto w-full max-w-6xl">
+        <ProgressEventToast />
         <header className="mb-8 text-center">
           <h1 className="font-serif text-2xl font-bold tracking-tight text-parchment">Social Skill Tree</h1>
           <p className="mt-1 text-sm text-parchment-muted">Practice, agency, and visible progress.</p>

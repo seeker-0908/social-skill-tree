@@ -31,7 +31,7 @@ export default function ProgressHome({ onOpenTree, onOpenQuests }: { onOpenTree:
       <header className="home-hero">
         <div><p className="eyebrow">Welcome back, {character.name}</p><h2 id="home-heading">Life Level {life.level}</h2><p>Build capability one controllable step at a time.</p></div>
         <div className="home-resources"><span><Coins aria-hidden="true" />{character.gold} gold</span><span><Flame aria-hidden="true" />{character.currentStreak} day streak</span></div>
-        <div className="life-progress"><div><span>{life.xpIntoLevel} / {life.xpForNextLevel} XP</span><span>{life.progressPercent}%</span></div><div role="progressbar" aria-label={`Life level ${life.level}: ${life.xpIntoLevel} of ${life.xpForNextLevel} XP`} aria-valuenow={life.progressPercent} aria-valuemin={0} aria-valuemax={100}><span style={{ width: `${life.progressPercent}%` }} /></div></div>
+        <div className="life-progress"><div><span>{life.xpIntoLevel} / {life.xpForNextLevel} XP</span><span>{Math.round(life.progressPercent)}%</span></div><div role="progressbar" aria-label={`Life level ${life.level}: ${life.xpIntoLevel} of ${life.xpForNextLevel} XP`} aria-valuenow={Math.round(life.progressPercent)} aria-valuemin={0} aria-valuemax={100}><span style={{ width: `${life.progressPercent}%` }} /></div></div>
       </header>
 
       <div className="home-question-grid">

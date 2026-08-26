@@ -987,6 +987,15 @@ export const useGameStore = create<GameStore>()(
           if (milestoneResult.character.level > character.level) {
             events.push(createEvent('LEVEL_UP', `Level up! You reached level ${milestoneResult.character.level}.`, { newLevel: milestoneResult.character.level }));
           }
+          for (const subskillId of new Set(milestoneResult.skillRewards.map((reward) => reward.subskillId))) {
+            const definition = getSubskillById(subskillId);
+            if (!definition) continue;
+            const previousLevel = getLevelProgress(getSubskillXp(state.skillProgress, subskillId)).level;
+            const currentLevel = getLevelProgress(getSubskillXp(milestoneResult.skillProgress, subskillId)).level;
+            if (currentLevel > previousLevel) {
+              events.push(createEvent('SKILL_LEVEL_UP', `${definition.name} reached level ${currentLevel}!`, { subskillId, newLevel: currentLevel }));
+            }
+          }
           for (const milestone of milestoneResult.newlyCompleted) {
             events.push(createEvent('MILESTONE_COMPLETED', `Milestone complete: ${milestone.name}.`, {
               milestoneId: milestone.id,

@@ -331,6 +331,34 @@
 .home-progress-strip strong { color: var(--color-gold-soft); font-family: Georgia, serif; font-size: 1.35rem; }
 .home-progress-strip span { color: var(--color-parchment-muted); font-size: 0.62rem; }
 
+.progress-event-toast {
+  position: fixed;
+  z-index: 50;
+  top: 1rem;
+  right: 1rem;
+  left: 1rem;
+  display: grid;
+  width: min(92vw, 28rem);
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 0.7rem;
+  margin-inline: auto;
+  border: 1px solid rgb(212 163 67 / 58%);
+  border-radius: 1rem;
+  background: rgb(19 26 42 / 96%);
+  box-shadow: 0 18px 55px rgb(0 0 0 / 42%), 0 0 24px rgb(212 163 67 / 10%);
+  padding: 0.8rem;
+  backdrop-filter: blur(12px);
+}
+
+.progress-event-toast > span { display: grid; width: 2rem; height: 2rem; place-items: center; border-radius: 0.65rem; background: rgb(212 163 67 / 12%); color: var(--color-gold-soft); }
+.progress-event-toast > span svg { width: 1rem; height: 1rem; }
+.progress-event-toast small, .progress-event-toast strong { display: block; }
+.progress-event-toast small { color: var(--color-gold); font-size: 0.55rem; letter-spacing: 0.1em; text-transform: uppercase; }
+.progress-event-toast strong { margin-top: 0.12rem; color: var(--color-parchment); font-size: 0.75rem; }
+.progress-event-toast button { color: var(--color-parchment-muted); padding: 0.35rem; }
+.progress-event-toast button svg { width: 0.9rem; height: 0.9rem; }
+
 @media (max-width: 900px) {
   .skill-tree-layout { grid-template-columns: 1fr; }
   .skill-detail { position: static; max-height: none; }

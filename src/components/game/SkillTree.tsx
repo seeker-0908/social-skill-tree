@@ -167,7 +167,7 @@ function MilestoneRow({ milestone, state }: { milestone: MilestoneDefinition; st
 }
 
 function ProgressRing({ value, label }: { value: number; label: string }) {
-  return <div className="progress-ring" role="progressbar" aria-label={label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={value} style={{ '--progress': `${value * 3.6}deg` } as React.CSSProperties}><span>{value}%</span></div>;
+  return <div className="progress-ring" role="progressbar" aria-label={label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(value)} style={{ '--progress': `${value * 3.6}deg` } as React.CSSProperties}><span>{Math.round(value)}%</span></div>;
 }
 
 function ProgressBar({ value, label }: { value: number; label: string }) {
